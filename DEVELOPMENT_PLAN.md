@@ -1,0 +1,688 @@
+# Glonari Global Scene — Development Plan
+
+Status: DRAFT — planning only. No stage below has been implemented.
+Companion document: [PRODUCT_REQUIREMENTS.md](./PRODUCT_REQUIREMENTS.md)
+
+How to use this plan: give Claude Code **one stage at a time**. Each stage is self-contained, has its own acceptance criteria, and ends with a checkpoint before the next stage starts. Stage order below follows the order given in the original request; I have not reordered it — the sequence is already technically sound given the actual project structure (static → stabilize → loading → movement-prep → reference analysis → movement → local interactivity → refinement → cross-cutting concerns). Where a stage has a hard prerequisite that isn't yet satisfied (an open question from the PRD), it's called out explicitly under "Preconditions."
+
+---
+
+## Stage 1 — Current project audit
+
+**Objective:** Establish a verified, shared understanding of exactly what exists today.
+
+**Why this stage exists:** All later stages assume facts about the current codebase. This planning session already performed this audit (see PRODUCT_REQUIREMENTS.md §3–4); this stage formally exists so that if resumed later/by someone else, the audit is repeated against the live files rather than trusted from memory.
+
+**Preconditions:** None.
+
+**What will be analyzed:** `index.html`, `styles.css`, all files in `assets/`, absence of JS/build tooling/git, DOM structure, layer naming, positioning technique, pointer-events state, alt text.
+
+**What will be implemented:** Nothing. Audit only, output is documentation (this plan + the PRD).
+
+**Files likely to be affected:** None (read-only).
+
+**Existing elements that must be preserved:** Everything — no changes in this stage.
+
+**What must NOT be changed:** Nothing may be changed in this stage.
+
+**Dependencies:** None.
+
+**Risks:** Low. Main risk is stale assumptions if files change between audit and later stages — re-verify before Stage 2 if time has passed.
+
+**Validation method:** Cross-check PRODUCT_REQUIREMENTS.md §3–4 against the live files.
+
+**Acceptance criteria:** Confirmed file list, confirmed absence of JS/build tools, confirmed DOM/CSS structure documented.
+
+**Definition of Done:** PRODUCT_REQUIREMENTS.md sections 3–4 accurately reflect the repository. ✅ Done as part of this planning session.
+
+---
+
+## Stage 2 — Architecture and project structure preparation
+
+**Objective:** Make the minimum structural changes needed so future interactive/animated systems have somewhere to live, without visually changing anything.
+
+**Why this stage exists:** There is currently no JS file, no script tag, and no separation between the "moving scene" and the "outer viewport" the movement system will need (see PRD §22). Adding these later on top of live animation code is riskier than preparing them first, while the page is still static.
+
+**Preconditions:** Confirm with you: (a) vanilla JS with no build step, matching current stack (PRD §25), and (b) whether to initialize git now (PRD §27 risk) before any further edits are made, so all subsequent stages are diffable/revertible.
+
+**What will be analyzed:** Where a `<script>` tag can be added without affecting render; whether wrapping `.scene` in an additional non-visual outer container changes any current layout math (it should not, if done correctly, since the outer wrapper can be sized to match `.scene`'s current box).
+
+**What will be implemented:**
+- An empty/no-op `main.js` (or similarly named) file, linked via `<script defer>`, doing nothing yet.
+- Possibly one new non-visual wrapper `<div>` around `.scene` (e.g. a future "stage/viewport" element) — added but inert, with CSS that makes it visually identical to today (no size/position change). This directly prepares for Stage 5, avoiding a second markup change later.
+- Git initialization and an initial commit, if you confirm.
+
+**Files likely to be affected:** `index.html` (new wrapper div + script tag), `styles.css` (rules for the new wrapper, written to be visually inert), new `main.js`.
+
+**Existing elements that must be preserved:** All 9 existing layers, their classes, their positioning rules, exactly as-is.
+
+**What must NOT be changed:** No positioning values, no image sources, no visual output. A pixel-diff/visual check before/after this stage should show zero difference.
+
+**Dependencies:** Stage 1 complete.
+
+**Risks:** Adding a wrapper div incorrectly could subtly change `.scene`'s effective sizing (e.g. if the wrapper isn't itself `display:contents` or exactly matched). Must be verified visually.
+
+**Validation method:** Load the page before and after the change and visually compare (screenshot diff or manual side-by-side) at a few viewport widths.
+
+**Acceptance criteria:** Page looks pixel-identical to Stage 1. New JS file loads with no console errors. New wrapper (if added) has no visual effect.
+
+**Definition of Done:** Structural scaffolding exists; page is visually unchanged; changes are committed (if git adopted).
+
+---
+
+## Stage 3 — Main scene stabilization
+
+**Objective:** Verify the existing scene faithfully reproduces the Figma design and is a solid, bug-free foundation before any motion is added.
+
+**Why this stage exists:** The request is explicit that the Figma-derived screen is the visual foundation and must be protected. Before layering in movement/hover (which will touch the same elements), confirm there are no existing rendering issues (e.g. at extreme viewport widths, on different browsers) that would otherwise get conflated with new bugs later.
+
+**Preconditions:** Stage 2 complete.
+
+**What will be analyzed:** Rendering at a range of viewport widths (very narrow to very wide, beyond `max-width:2050px`), the two bespoke crop techniques (`crop-ancillary`, `crop-plaza`) at those widths, image load behavior/order, and any layout edge cases (e.g. does `aspect-ratio` degrade gracefully in the target browser set?).
+
+**What will be implemented:** Bug fixes only, if any are found — no new features, no redesign. If nothing is found, this stage produces no code changes, only a validation record.
+
+**Files likely to be affected:** `styles.css` only, and only if a genuine rendering bug is found.
+
+**Existing elements that must be preserved:** Composition, proportions, all 9 layers, the two crop techniques.
+
+**What must NOT be changed:** No repositioning, no aesthetic changes — only correctness fixes if something is actually broken.
+
+**Dependencies:** Stage 2.
+
+**Risks:** Low; this is a verification stage. Main risk is scope creep into redesign — explicitly avoid that.
+
+**Validation method:** Manual visual test across viewport widths in a real browser; compare against Figma reference if available.
+
+**Acceptance criteria:** No visual bugs found, or all found bugs are fixed with zero composition change.
+
+**Definition of Done:** Scene renders correctly and consistently; ready to be a stable base for animation work.
+
+---
+
+## Stage 4 — Loading Screen planning and implementation
+
+**Objective:** Design and build the Loading Screen as its own system, gating access to the main scene.
+
+**Why this stage exists:** Requested as an independent product/system, decoupled from the main scene's own development.
+
+**Preconditions:** **BLOCKED on your decisions** — PRD §8 lists loading screen visual design, progress strategy, minimum duration, exit transition, and failure/fallback behavior as open questions. This stage cannot be implemented (only sub-planned) until those are answered.
+
+**What will be analyzed (once unblocked):** Real asset load time for the ~18.5MB of PNGs on a representative connection, to decide if a real progress readout is meaningful or if a decorative/minimum-duration approach is more honest.
+
+**What will be implemented (once unblocked):** Loading screen markup/CSS/JS, an asset-readiness check (e.g. `Promise.all` over image `decode()`/`load` events), a defined transition into the main scene, and a `prefers-reduced-motion` variant of its transition.
+
+**Files likely to be affected:** `index.html` (new loading screen markup), `styles.css`, `main.js` (readiness logic + transition), possibly new small assets if the design calls for a logo/mark.
+
+**Existing elements that must be preserved:** Main scene remains untouched by this stage other than being the thing revealed after loading.
+
+**What must NOT be changed:** Do not touch scene positioning/assets while building this — it's an overlay concern.
+
+**Dependencies:** Stage 2 (script scaffolding). Independent of Stages 5–7 (movement) — could be built in parallel by a different session if desired, but is listed here in the original request order.
+
+**Risks:** If asset weight isn't addressed (PRD §27), a "real progress" bar may sit at a high percentage for a long time on slow connections — a design decision, not a bug, but worth flagging to you when this stage starts.
+
+**Validation method:** Manual test of load → transition → interactive handoff, including a simulated slow network and a simulated asset failure.
+
+**Acceptance criteria:** Loading screen blocks interaction with the scene until ready; transitions out smoothly; respects reduced motion; has a defined (even if minimal) failure behavior.
+
+**Definition of Done:** Loading screen ships as an independent, testable system with no regressions to the main scene.
+
+---
+
+## Stage 5 — Global scene movement preparation
+
+**Objective:** Prepare the container/transform architecture the movement system will need, without adding any actual movement yet.
+
+**Why this stage exists:** Per PRD §22, `.scene` today is sized exactly to the visual composition with `overflow:hidden`; translating it directly for movement would expose empty background at the edges. This stage resolves that architecture question before any motion code is written — this is the stage that "replaces a traditional parallax stage," per the original request.
+
+**Preconditions:** Stage 3 complete (stable base). Does not require Stage 4.
+
+**What will be analyzed:** Whether the outer wrapper introduced in Stage 2 should become a fixed-size "viewport/mask" (`overflow:hidden`) while `.scene` itself is slightly oversized relative to it, so that translating `.scene` within the mask never reveals empty edges within the planned movement amplitude. This requires knowing the amplitude range from Stage 6 (or a conservative placeholder that Stage 7 can tighten).
+
+**What will be implemented:** CSS-only restructuring: the mask/viewport wrapper sized to the visible area, `.scene` (or a new inner "world" layer) sized slightly larger, centered by default, with headroom on all sides sufficient for the eventual movement range. No transform/JS movement yet — this stage only builds the empty stage for it.
+
+**Files likely to be affected:** `styles.css` (mask/viewport rules, oversized inner layer sizing), `index.html` only if an additional wrapper level is needed beyond Stage 2's.
+
+**Existing elements that must be preserved:** All 9 layers' relative positions to each other must stay pixel-identical; only the outer scaling/masking context changes.
+
+**What must NOT be changed:** No visible difference at rest (mouse not moving / no JS yet) compared to Stage 3's output.
+
+**Dependencies:** Stage 2 (wrapper scaffolding), conceptually informed by Stage 6 for amplitude sizing (can use a conservative placeholder and revisit).
+
+**Risks:** Oversizing the inner layer changes how `max-width` centering interacts with the viewport — needs careful testing across widths so no edge is ever exposed even at extreme viewport aspect ratios.
+
+**Validation method:** Visual check at rest (should be identical to Stage 3); manual temporary transform test (e.g. dev-tools-only translate) to confirm no edge exposure across the intended amplitude range, then remove the test transform.
+
+**Acceptance criteria:** Page at rest is visually identical to Stage 3. A manually-applied test translation within the planned amplitude never reveals empty background.
+
+**Definition of Done:** Container architecture is ready to receive real cursor-driven movement in Stage 7.
+
+> **CORRECTED (post-Stage-7 review) — superseded / replaced by the accepted cover + real-overflow architecture.**
+> The first Stage 5 implementation (mask capped at `max-width:2050px` + `aspect-ratio:2050/800`, with an inner `.scene-world` oversized by fixed `--world-scale-x:1.12`/`--world-scale-y:1.04` headroom filled with a plain navy buffer) was **rejected**: on real desktop viewports it rendered the scene as "a long low strip" that did not fill the viewport height, and its headroom was an artificial color buffer rather than real composition.
+>
+> **Accepted replacement architecture:**
+> - `.stage-viewport` is now a genuine full-viewport mask: `position:fixed; inset:0; overflow:hidden` — no `max-width`/`aspect-ratio` cap.
+> - `.scene-world` is sized in real pixels by `main.js`, every layout pass, to the `object-fit: cover` render size of the logical 2050×800 Figma frame for the current viewport (`scale = max(vw/2050, vh/800)`), plus a small `1.035×` overscan bleed for safe vertical travel. Centered via CSS `top/left:50%`; `main.js` adds `translate3d()` on top for movement.
+> - `.scene` now simply fills `.scene-world` at 100%×100% — no inverse-scale math, no artificial headroom. The composition's own aspect ratio (2.5625) is far wider than any realistic desktop viewport, so the height-driven cover scale naturally makes the rendered scene much wider than the viewport — that real overflow (actual sky/buildings/plaza pixels, not a color buffer) is the horizontal travel space.
+> - Safe travel is derived from that real overflow: `maxTravelX = max(0, (renderW-vw)/2)`, `maxTravelY = min(max(0,(renderH-vh)/2), 24px)`.
+> - This mirrors the proven architecture from the `Glonari Global Campus` reference project (`#stage`/`#scene` in its `styles.css`/`script.js`), adapted to this project's 9-separate-layer composition instead of a single flattened image.
+>
+> Implementation status: technically complete, verified mathematically and via automated headless-browser rendering at 1440×960 / 1920×1080 / 2560×1440 (see chat record) — **pending your manual visual approval**.
+
+---
+
+## Stage 6 — Aircord motion-reference analysis
+
+**Objective:** Produce a written technical motion specification by analyzing the first screen of aircord.co.jp/en/, before any movement code is written.
+
+**Why this stage exists:** Explicitly requested as its own pre-implementation analysis stage, to avoid guessing at "smooth, soft, elegant, curved" without a concrete reference basis, and to explicitly separate what is/isn't being copied.
+
+**Preconditions:** None technically, but logically follows Stage 5 (architecture) so the spec produced here can be implemented immediately in Stage 7.
+
+**What will be analyzed:** The Aircord hero's cursor-to-movement mapping (linear vs eased vs curved), approximate amplitude (horizontal vs vertical ratio), return-to-neutral behavior, whether it uses `transform` or something else, approximate frame smoothness/technique, and anything that gives it its "arc-like" quality.
+
+**What will be implemented:** No code. Output is a short written spec (can live inline in this file's Stage 7 notes, or as an addendum) covering: what we're copying (feel, easing character, horizontal-dominant/slight-vertical amplitude ratio, soft return-to-neutral), what we're explicitly NOT copying (their visual design, their specific content/layers, anything scroll-linked beyond the hero), proposed amplitude limits, proposed easing/smoothing approach, cursor normalization approach, and acceptance criteria for Stage 7.
+
+**Files likely to be affected:** None (documentation-only stage). Could append an "Appendix: Aircord Motion Spec" to this plan or PRODUCT_REQUIREMENTS.md §11.
+
+**Existing elements that must be preserved:** N/A — no code touched.
+
+**What must NOT be changed:** No code changes in this stage at all.
+
+**Dependencies:** None blocking, but must complete before Stage 7 starts.
+
+**Risks:** Reference site could change/redesign between analysis and later reuse — capture concrete notes (not just "go look at it") so the spec survives independently.
+
+**Validation method:** The written spec is reviewed and approved by you before Stage 7 begins.
+
+**Acceptance criteria:** A concrete, numeric-where-possible motion spec exists (amplitude ranges, easing type, mapping function) that Stage 7 can implement directly without further guesswork.
+
+**Definition of Done:** You've approved the motion spec.
+
+> **CORRECTED (post-Stage-7 review) — superseded / replaced by the accepted cover + real-overflow architecture.**
+> The fixed amplitude values this stage produced (`±4.5vw` / `±1.5vh`, fixed per-axis `tau` of 0.4s/0.6s) are **no longer the accepted approach**. Amplitude is now derived dynamically per viewport from real rendered overflow (see the Stage 5 and Stage 7 correction notes) rather than fixed percentages of viewport size — this is both safer (ties amplitude to actual available overflow instead of an assumed-safe constant) and matches the proven `Glonari Global Campus` reference implementation. Smoothing is now a single shared time-independent exponential damping constant (`tau ≈ 0.3s`) applied to both axes; the horizontal-dominant/vertical-secondary feel comes from the amplitude asymmetry (real overflow is naturally much larger horizontally for this composition's aspect ratio), not from different per-axis smoothing speeds.
+>
+> The core *feel* requirements this stage established (smooth, soft, eased, mostly horizontal with a small vertical component, no rigid 1:1 tracking, soft return-to-neutral, no rotation) remain valid and are what the corrected Stage 7 implementation still targets.
+
+---
+
+## Stage 7 — Global mouse-controlled scene movement
+
+**Objective:** Implement the unified cursor-driven movement of the whole scene, per the Stage 6 spec, using the Stage 5 architecture.
+
+**Why this stage exists:** This is the actual feature requested in PRD §10 — a single, soft, elegant global drift of the entire composition together.
+
+**Preconditions:** Stage 5 (architecture) and Stage 6 (spec) both complete and approved.
+
+**What will be analyzed:** Confirm the Stage 5 mask/headroom is sufficient for the Stage 6 spec's final amplitude numbers; adjust if not.
+
+**What will be implemented:** Mouse-move listener (likely scoped to the viewport/mask element from Stage 5), cursor position normalization, the eased/curved mapping function from Stage 6, an animation loop (`requestAnimationFrame`) applying a `transform: translate()` (and possibly a very slight `rotate`/curve component per Stage 6) to the inner "world" layer, smooth return-to-neutral on mouse-leave, and a `prefers-reduced-motion` branch that disables/minimizes the effect.
+
+**Files likely to be affected:** `main.js` (new movement module), possibly `styles.css` (transition/will-change hints), no changes to `index.html` beyond what Stage 2/5 already added.
+
+**Existing elements that must be preserved:** All layer relative positions; no per-building independent movement (explicitly one unified transform, not per-layer).
+
+**What must NOT be changed:** Do not add per-building movement speed differences — that would reintroduce the "classic parallax" model explicitly rejected in this request.
+
+**Dependencies:** Stages 5 and 6.
+
+**Risks:** Performance on lower-end devices if not compositor-friendly; edge exposure if amplitude exceeds Stage 5's headroom; motion sickness if not properly eased — reduced-motion branch mitigates this.
+
+**Validation method:** Manual interaction testing across viewport sizes and devices/browsers; DevTools performance recording to confirm compositor-only work (no layout thrashing); reduced-motion OS setting test.
+
+**Acceptance criteria:** Movement matches the Stage 6 spec's feel (smooth, soft, slow, mostly horizontal, curved return), never exposes empty edges, returns smoothly to neutral, disables/minimizes under reduced-motion.
+
+**Definition of Done:** Global movement ships as an isolated, working system with no interactive-element logic yet layered on top.
+
+> **CORRECTED (post-Stage-7 review) — superseded / replaced by the accepted cover + real-overflow architecture.**
+> The first Stage 7 implementation (built on the rejected Stage 5 architecture, using fixed `±4.5vw`/`±1.5vh` amplitude and per-axis `tau` 0.4s/0.6s) was **rejected** together with Stage 5, for the same "long low strip" sizing defect — the movement math itself wasn't wrong, but it was built on top of a viewport that didn't correctly fill the screen.
+>
+> **Accepted replacement**, adapted from the proven `Glonari Global Campus` reference (`script.js`):
+> - `main.js` computes cover-fit sizing and real-overflow travel limits every layout pass (see Stage 5 correction note above).
+> - Pointer position is normalized against `.stage-viewport`'s rect to `[-1, 1]` per axis; target offset is `-normalized * maxTravel` per axis (negated: pointer right → world shifts left → the scene's right side comes into view — a "look toward" mapping, not a drag handle).
+> - A single `requestAnimationFrame` loop applies frame-rate-independent exponential smoothing (`offset += (target-offset) * (1 - exp(-dt/tau))`, `tau ≈ 0.3s` shared by both axes) to `.scene-world`'s `transform` only — still exactly one transform, no per-building/per-layer movement, not classic parallax.
+> - The loop stops once `offset` is within 0.05px of `target` (avoiding an infinite `requestAnimationFrame` loop at rest) and restarts on the next `pointermove`/`pointerleave`/reduced-motion-preference change.
+> - `pointerleave` (and `window` `blur`, for robustness) resets the target to `(0,0)`, so the scene eases back to neutral through the same damping loop — no separate return animation.
+> - `prefers-reduced-motion: reduce` fully disables movement and holds `.scene-world` at its base (neutral) position.
+> - A custom cursor (small gold dot + softly trailing gold ring, `pointer-events:none`, fine-pointer/hover devices only) was added in this correction pass, adapted from the same reference project, and is fully independent of the scene's movement state.
+>
+> Implementation status: technically complete, verified mathematically (safe-travel bounds proven never to expose an edge, by construction: `renderW/H = viewport + 2×maxTravel`) and via automated headless-browser interaction testing at 1440×960 / 1920×1080 / 2560×1440 (pointer-driven offset matches computed targets exactly; all 9 layers move by an identical delta; return-to-neutral and `prefers-reduced-motion` both confirmed) — **pending your manual visual approval**. Real cross-browser/manual mouse-feel testing has not been performed.
+
+> **SUPERSEDED (2026-08-18)** — the "one unified transform, not per-layer, explicitly not classic parallax" requirement above (and in the correction note right above this one) is replaced by an explicitly-requested **per-layer depth parallax** system, at the user's direct request in chat (this was a deliberate reversal of the earlier "no per-building movement speed differences" constraint, not a bug).
+>
+> **Accepted replacement:**
+> - `.scene-world` itself now stays statically centered (no per-frame transform). Each `.layer` (sky, all 7 buildings, plaza) receives its own `translate3d()`, scaled by a per-layer `depth` multiplier, off the *same* shared eased pointer offset — so the damping/easing physics (`tau`, the settle threshold) stays exactly as before; only the amplitude now varies per layer.
+> - Sky (`depth 0.2`) and plaza (`depth 1.1`) use fixed design-constant depths — background barely drifts, the foreground plaza leads.
+> - Buildings do **not** use a hand-picked depth. Each building's depth is derived, every `layout()` pass, from its real logical position in the 2050×800 frame (how far its clipped edge sits from the viewport edge at rest, as a fraction of the world's safe travel range, scaled against the plaza reference depth) — so it adapts correctly to any viewport/aspect ratio instead of being a fixed guess. A `0.55` floor keeps buildings that are already fully visible at rest lightly participating in the depth effect.
+> - `maxTravelX/Y` is normalized against whichever layer currently has the *highest* depth (usually plaza, but a building can take over if its required reveal exceeds plaza's) — so the fastest layer never exceeds the safe, edge-exposure-free travel ceiling, and every slower layer automatically gets a smaller, safe share of it. `BLEED`/`MAX_TRAVEL_Y_PX` untouched.
+> - Adjacent buildings moving at different rates no longer line up at their shared seam at nonzero offset, which was found to visibly cover one building's facade label with its neighbor's. Fixed with a depth-proportional `z-index` per building (plus fixed `z-index: 0` on sky / `1000` on plaza) so the faster/closer-reading layer always occludes the slower one at the seam, instead of an arbitrary DOM-order winner.
+>
+> Implementation status: technically complete, verified via automated headless-browser testing at 1440×900 (computed per-building depth/required-shift/distance-from-center table cross-checked against live `getComputedStyle().transform` values; both mouse extremes screenshotted confirming all 7 buildings become fully visible, including facade text, at their own relevant extreme) — pending manual visual approval.
+
+---
+
+## Stage 8 — Interactive element architecture
+
+**Objective:** Prepare selected buildings for local hover/click interaction without conflicting with the Stage 7 global transform.
+
+**Why this stage exists:** PRD §12/§22 identify a real risk: both systems may want to apply CSS `transform` to overlapping elements. This stage resolves the architecture (e.g. global transform on an outer "world" layer, local hover/scale transform on each building's own inner wrapper — two separate transform contexts) before any hover effect is coded.
+
+**Preconditions:** Stage 7 complete. **Also blocked on your decision** (PRD §12 open questions): which of the 7 buildings are interactive.
+
+**What will be analyzed:** Whether each `.building-*` element needs an additional inner wrapper so that "global position" (set by the Stage 7 world transform) and "local hover transform" (set independently per building) can both apply without one overwriting the other (e.g. nested elements, each owning one transform, rather than both writing to the same element's `transform` property).
+
+**What will be implemented:** Structural-only changes: for each confirmed-interactive building, an inner wrapper div if not already sufficiently isolated; `pointer-events` re-enabled only on those specific elements (reversing the current blanket `pointer-events:none`, per PRD §22); no visual hover effect yet.
+
+**Files likely to be affected:** `index.html` (wrappers on interactive buildings only), `styles.css` (`pointer-events` overrides), `main.js` (event delegation scaffolding).
+
+**Existing elements that must be preserved:** Non-interactive layers (sky, plaza, any non-selected buildings) keep `pointer-events:none` exactly as today.
+
+**What must NOT be changed:** No visual hover/glow effect yet — this stage is plumbing only.
+
+**Dependencies:** Stage 7, and your answer on the interactive-building list.
+
+**Risks:** The plaza layer renders on top of the buildings in DOM order — re-enabling pointer events on buildings must not be blocked by the plaza intercepting clicks/hovers over any overlapping visual area; needs explicit verification per building.
+
+> **Note (2026-08-18), re: Stage 7's per-layer parallax supersession:** each `.building-*` element now directly receives its own depth-scaled movement `transform` (and a depth-proportional `z-index`) every frame. The "inner wrapper for local hover transform, separate from the global-movement transform" split this stage calls for must nest *inside* that existing `.building-*` element (not replace or compete with it) — i.e. the hover wrapper becomes a new child div owning its own hover `transform`, while `.building-*` itself keeps owning the parallax `transform`/`z-index`. Two separate elements, two separate transforms, same as originally planned — just one level deeper than when this stage was first written.
+
+> **SUPERSEDED (2026-08-18)** — the "which of the 7 buildings are interactive" precondition above is resolved by direct user request: all 7 (global-connections, glonari-news, pulse, persona, banker, global-dream, glonari-ancillary) are interactive; none are decorative-only. The planned architecture is also **replaced** for the hover slice actually shipped: instead of re-enabling `pointer-events` on building elements and relying on native `:hover`, `main.js` now does its own pointer-coordinate hit-testing per building, sampling each building's real PNG alpha channel (via a one-time offscreen `<canvas>` per building) against the live pointer position and each building's current (parallax-transformed) `getBoundingClientRect()`. This was chosen over the native-`:hover`/bounding-box approach because it (a) matches the explicit requirement that the hit-area follow the building's real silhouette, not its rectangular bounding box, and (b) sidesteps this stage's own flagged risk — the foreground `.plaza` layer's large bounding box (z-index 1000) can no longer block hover, since detection never goes through the DOM's native pointer-event hit-testing chain at all. Net effect: `pointer-events:none` on building images is unchanged/untouched (no CSS `pointer-events` overrides were needed), and no inner hover-wrapper `<div>` was added yet — the `is-hovered` class and its `filter` glow (see Stage 9 update) are applied directly to the existing `.building-*` element, since `filter` doesn't conflict with that same element's parallax `transform`. An inner wrapper remains the planned approach if/when hover also needs its own `transform` (e.g. the scale from Stage 9's original scope), since `transform` (unlike `filter`) cannot coexist on one element with the parallax `transform` without one overwriting the other.
+
+**Validation method:** Hover/click a test `console.log` on each confirmed-interactive building; confirm non-interactive layers remain inert; confirm global movement (Stage 7) still works unaffected.
+
+**Acceptance criteria:** Each interactive building can independently receive hover/click events; global movement is unaffected; no unintended layers become clickable.
+
+**Definition of Done:** Clean event-handling foundation exists for Stages 9–10. ✅ Hover event-handling foundation (silhouette hit-testing) shipped 2026-08-18, per the correction above — click handling (Stage 10) still pending.
+
+> **STATUS ROLLUP (2026-08-18, this entry supersedes the acceptance criteria/DoD above with what was actually verified, across four consecutive prompts in the same session — kept as one block since the four shipped as one continuous piece of work, not as separate stages revisited independently):**
+>
+> **Status: Stage 8 substantially complete.** The event-handling foundation is real and load-bearing — Stages 9 and 10 both build directly on it, not on placeholders.
+>
+> **Real, verified acceptance criteria (replacing the generic ones above):**
+> 1. All 7 buildings (global-connections, glonari-news, pulse, persona, banker, global-dream, glonari-ancillary) independently receive hover, focus, and click/activation — confirmed via Playwright for at least Banker, Persona, and Ancillary (hover/scale/glow) and Global Connections (keyboard path), with no cross-building bleed.
+> 2. Hit-testing is silhouette-accurate (real PNG alpha, not bounding box) for both mouse hover and mouse click — verified: a point inside a building's rectangular box but on a transparent pixel does *not* trigger hover; an opaque facade pixel does.
+> 3. Global per-layer parallax (Stage 7) is provably unaffected: `.layer.building`'s own `translate3d(...)` transform is confirmed unchanged (same matrix) while a building is hovered, focused, scaled, and glowing — filter/scale live on separate elements/properties by construction (see Stage 9's z-index/wrapper notes), not layered onto the same `transform`.
+> 4. No unintended layers are interactive: sky, plaza remain inert; only `.layer.building` elements carry `tabindex`/`role="button"`/hover-hit-testing.
+> 5. Keyboard parity with mouse, added in this pass: every building is a real Tab stop (`tabindex="0"`, `role="button"`, `aria-label`); focusing one shows the same glow+scale as mouse hover (`focusedBuilding` in `main.js`, reconciled with mouse's `hoveredBuilding` via `applyElevated()`/`recomputeElevated()` so neither input mode's state clobbers the other) plus a crisp `:focus-visible` outline; Enter or Space activates it exactly like a click (verified: focusing Global Connections via `.focus()` then pressing Enter opens its modal with the correct title).
+>    > **SUPERSEDED (2026-08-18, later same day)** — the `:focus-visible` outline mentioned above is removed: it rendered as a rectangular ring around the building's bounding box, which read as a visual defect against its real (non-rectangular) silhouette — reported directly by the user from a screenshot taken right after a modal-close focus-restore. The glow+scale alone (already shared with mouse hover) remains as the focus indicator; `.layer.building { outline: none; }` in styles.css now applies unconditionally instead of only at rest. Keyboard focusability, Tab order, and Enter/Space activation are all unchanged — only this one visual was removed. Re-verified: focusing a building still shows the glow and `z-index: 500` boost with `outlineStyle: none`; Enter still opens its modal; Tab/Shift+Tab still stays trapped inside the modal; Escape still restores focus to the originating building, now with no outline.
+> 6. The plaza-occlusion risk this stage originally flagged is confirmed resolved for both hover *and* the hover z-index boost: a hovered/focused/scaled building's z-index is temporarily raised (see Stage 9) above every other building but still below plaza's fixed foreground layer, and this was re-verified after the keyboard-focus addition (focusing a building also reaches `z-index: 500`, same as mouse hover).
+> 7. Click-to-modal (Stage 10) and the modal's own focus trap/restoration are wired through this same foundation — see Stage 10 for its own acceptance criteria.
+>
+> **Explicitly still open (not silently dropped):** touch/tap equivalents (Stage 14, unrelated to this pass); real panel copy (Stage 11); any interactivity on the plaza layer (PRD §12, still an open question).
+
+---
+
+## Stage 9 — Hover effects
+
+**Objective:** Implement the actual local hover visuals (scale, glow/highlight) on the interactive buildings from Stage 8.
+
+**Why this stage exists:** Requested local interaction feedback (PRD §13).
+
+**Preconditions:** Stage 8. **Blocked on your decision** for exact scale/glow parameters (PRD §13/§24) — can proceed with a reasonable placeholder if you'd rather iterate visually than specify numbers up front; flag this choice at stage start.
+
+**What will be implemented:** CSS transition-based (or JS-driven, matching Stage 8's architecture) scale-up and glow/outline on hover, applied to each interactive building's local wrapper transform only (never touching the Stage 7 global transform), with matching smooth hover-out.
+
+**Files likely to be affected:** `styles.css` (hover states/transitions), possibly `main.js` if glow needs JS-driven values.
+
+**Existing elements that must be preserved:** Global movement continues working simultaneously; non-hovered buildings unaffected.
+
+**What must NOT be changed:** Building's base position/size at rest (only the hovered delta changes).
+
+**Dependencies:** Stage 8.
+
+**Risks:** Double-transform conflicts if Stage 8's isolation wasn't fully clean — re-verify here under actual hover.
+
+**Validation method:** Manual hover testing while simultaneously moving the mouse to trigger global movement — confirm both systems animate correctly at once.
+
+**Acceptance criteria:** Hover produces the defined scale/glow smoothly in and out, with no jitter or transform fighting against global movement.
+
+> **SUPERSEDED (2026-08-18)** — a first, deliberately partial hover slice has shipped, at direct user request scoped explicitly to *only* the glow, with scale and cursor changes named as separate future steps (not rejected, just sequenced later). Confirmed/implemented for this slice: a soft warm-gold edge glow via CSS `filter: drop-shadow(...)` (two stacked drop-shadows, tight + wide, `rgba(255,209,128,...)`/`rgba(255,178,90,...)`), toggled by the `is-hovered` class from Stage 8's silhouette hit-testing, with a `0.25s ease` transition (within the requested 0.2–0.3s range) on both hover-in and hover-out. `filter` (not `box-shadow`) was chosen specifically because it renders the glow around the image's real alpha silhouette, not its rectangular box — consistent with Stage 8's hit-testing approach. Explicitly NOT part of this slice: scale-up on hover, and any cursor change — both remain open, unscheduled follow-ups. `prefers-reduced-motion: reduce` disables the filter transition (instant on/off) but does not remove the glow itself, consistent with PRD §21's "keep hover feedback without the scale/motion" framing.
+>
+> **Validated:** automated headless-browser testing (Playwright) confirming (a) hover triggers only within each building's real opaque silhouette, not at transparent corners of its bounding box — tested directly against the Digital Banker building; (b) per-layer parallax `translate3d` continues updating normally while a building is hovered, confirming `filter` and `transform` don't interact; (c) no console errors. Manual cross-browser mouse-feel testing has not been performed.
+>
+> **Definition of Done for this slice:** glow-only hover ships on all 7 interactive buildings with a smooth, silhouette-accurate in/out transition. Full Stage 9 (scale + glow together) remains open until the deferred scale step is scheduled.
+
+> **SUPERSEDED (2026-08-18, follow-up)** — the deferred scale step above has now shipped, at direct user request: a subtle `scale(1.03)` on hover (within the requested ~1.02–1.04 range), still explicitly excluding any cursor change. Architecture, per the user's explicit instruction: scale is **not** applied to `.layer.building` itself (that element already owns the Stage 7 per-frame parallax `translate3d()` — a single `transform` property can't cleanly hold both a JS-driven translate and a CSS-transitioned scale at once). Instead, `index.html` now nests a new `.building-lift` wrapper `<div>` between each `.layer.building` and its `<img>`; `.building-lift` owns `transform: scale(1.03)` on `.is-hovered`, with `transform-origin: 50% 100%` (bottom-center) so the building visually rises off its own base rather than growing from its center. The glow `filter` from the prior slice stays on the outer `.layer.building` — `filter` and `transform` are independent properties, so no wrapper was needed for that part.
+>
+> **Z-index correction (addresses this stage's original "plaza might occlude" risk, in the opposite direction than originally framed):** scaling a building in place can now push its enlarged edges into a neighbor's footprint. Since neighboring buildings' z-index is normally derived from parallax depth (roughly 55–110, Stage 7), a hovered building could previously have ended up *behind* a lower-depth neighbor at that seam once enlarged. `main.js` now temporarily overrides the hovered building's z-index to a fixed `500` (defined once, read by both `layout()` and the hover handlers so a resize mid-hover can't clobber it) — above every normal building z-index, but still below the plaza's fixed `1000`, so the plaza's own foreground compositing over building bases is intentionally left as-is. The override reverts to the building's normal depth-derived z-index on hover-out.
+>
+> **Known limitation:** the Glonari Ancillary building's `.layer` has its own `overflow: hidden` (needed for its existing crop technique — see `.crop-ancillary` in styles.css). That clips part of the hover scale/glow bleed on that one building only (its left edge, nearest the crop boundary, does not fully show the glow); the other 6 buildings are unaffected. Not fixed in this pass — fixing it would mean restructuring the ancillary crop container, which is out of scope for this change.
+>
+> **SUPERSEDED (2026-08-18, second follow-up)** — the limitation above turned out to visibly clip the building's *roofline*, not just a minor edge sliver (reported directly by the user from a screenshot), so it's fixed rather than left as a disclosed trade-off. Root cause: `overflow: hidden` was on `.layer.building-glonari-ancillary` (the parallax-owning element, a fixed-size box), while the hover `scale()` lives one level deeper on `.building-lift` — so the crop window stayed a fixed size while its content scaled up inside it, clipping the enlarged roof at the window's static top edge. Fix: moved `overflow: hidden` off `.layer.building-glonari-ancillary` and onto `.building-glonari-ancillary .building-lift` instead (a building-specific override of the shared `.building-lift` rule) — since the crop window and the `scale()` transform now live on the *same* element, hovering scales the window and its content together, so nothing gets clipped. At rest the crop renders pixel-identical to before (same box, same offsets); on hover the whole building — including the roofline — now enlarges cleanly. Re-validated via Playwright (`.building-lift`'s computed `overflow` is `hidden`, its transform decodes to `scale(1.03)`, hover still reaches `z-index: 500`) and visually via before/after screenshots.
+>
+> **Validated:** automated headless-browser testing (Playwright) confirming (a) the decoded CSS matrix on `.building-lift` is exactly `scale(1.03)` on hover, `none` at rest; (b) `.layer.building`'s own transform stays the untouched parallax translate matrix throughout — scale and parallax never merge into one transform; (c) `transform-origin` resolves to the element's bottom-center; (d) hovered z-index reads `500`, confirmed higher than an adjacent un-hovered building's normal z-index; (e) tested on Digital Banker and Signature Persona Pavilion (screenshots) plus Glonari Ancillary (the `overflow:hidden` edge case) with no console errors; (f) scene-at-rest screenshot confirms zero regression to the Stage 7 parallax/Stage 3 composition. Manual cross-browser mouse-feel testing has not been performed.
+
+**Definition of Done:** Hover effects ship on all confirmed-interactive buildings. ✅ Glow (first slice) + scale (this update) both shipped 2026-08-18; cursor change remains the only explicitly-deferred piece of this stage's original scope.
+
+> **SUPERSEDED (2026-08-18, third follow-up)** — the deferred cursor change has now shipped too, at direct user request, explicitly reusing the Glonari Global Campus reference's own cursor-hover logic rather than a new design: `.cursor-dot` grows from 8px to 64px and switches to a soft translucent gold fill/border on hover (`.cursor-dot.hover` in styles.css, values carried over from the reference's `#cursor.hover`), while `.cursor-ring` fades out at the same time (`.cursor-dot.hover ~ .cursor-ring { opacity: 0; }`, also matching the reference). Trigger condition is this project's own silhouette hit-testing (the same `updateBuildingHover`/`clearBuildingHover` from the note above), not the reference's `pointerenter`/`pointerleave` on real hotspot `<button>` elements — the reference's cursor *reaction* was reused verbatim; only the *trigger wiring* had to differ, since this project has no equivalent DOM elements to attach native pointer events to. Definition of Done for Stage 9 is now fully met: glow + scale + cursor all shipped.
+
+---
+
+## Stage 10 — Click interactions
+
+**Objective:** Wire click behavior on interactive buildings.
+
+**Why this stage exists:** Requested clickable behavior (PRD §14), scoped only to defined elements.
+
+**Preconditions:** Stage 9. **Blocked** on what a click should actually do (PRD §15 — panel/modal content undefined). Until defined, this stage can only wire click detection + a placeholder response (e.g. console log or a bare empty panel shell), not real content.
+
+**What will be implemented:** Click handlers per interactive building; a defined (even if placeholder) response action; keyboard-activatable equivalent (Enter/Space) if the elements are made focusable, per accessibility requirements (PRD §20).
+
+**Files likely to be affected:** `main.js`, possibly `index.html` (tabindex/ARIA roles on interactive buildings).
+
+**Existing elements that must be preserved:** Hover/global movement behavior from prior stages.
+
+**What must NOT be changed:** Non-interactive layers remain unclickable.
+
+**Dependencies:** Stage 9, and content decisions for Stage 11.
+
+**Risks:** Building keyboard accessibility in after the fact is harder than designing it in — flag this now so tabindex/ARIA is added in this stage rather than retrofitted later.
+
+**Validation method:** Manual click + keyboard-activation test per building.
+
+**Acceptance criteria:** Each interactive building responds to click and keyboard activation with its defined action.
+
+**Definition of Done:** Click wiring complete; ready for real panel/modal content in Stage 11.
+
+> **SUPERSEDED (2026-08-18)** — click is now wired directly to a real (if placeholder-content) modal, at direct user request, effectively merging this stage with Stage 11 rather than shipping a bare console-log/empty-shell placeholder first. See Stage 11's matching note below for the modal itself; the click-detection half implemented here: a `click` listener on `.stage-viewport` opens the modal for whichever building `updateBuildingHover`'s silhouette hit-testing currently has as `hoveredBuilding` (so click hit-testing is exactly as precise as hover hit-testing — no separate bounding-box logic). **Not implemented:** keyboard activation (Enter/Space) — buildings are still plain, non-focusable `<div>` layers, not real interactive elements, so this stage's own flagged accessibility risk ("keyboard accessibility... harder after the fact") remains open and unaddressed. This is a real gap against PRD §20, not an oversight being hidden — flagged here explicitly so it isn't lost.
+>
+> **SUPERSEDED (2026-08-18, follow-up)** — the keyboard-activation gap flagged directly above is now closed, at direct user request. Buildings gained `tabindex="0"`/`role="button"`/`aria-label` (index.html); `main.js` gives each one native-`<button>`-equivalent behavior by hand: `focus`/`blur` feed the same `is-hovered` glow+scale+z-index-boost path mouse hover uses (see Stage 8's rollup and Stage 9), and a `keydown` handler treats Enter or Space exactly like a click (`event.preventDefault()` on Space so it doesn't also scroll the page), calling the same `openModal()`. This risk is the one this stage warned about ("keyboard accessibility... harder after the fact") — it did not end up being retrofitted late; it landed one prompt later than click itself, still within the same short window. Verified via Playwright: programmatically focusing Global Connections triggers its glow (`is-hovered`) and `z-index: 500`; pressing Enter opens its modal with the correct title.
+
+**Definition of Done:** Click wiring complete; ready for real panel/modal content in Stage 11. ✅ Click-to-open wiring shipped 2026-08-18 (mouse only; keyboard activation still open, see note above). ✅ Keyboard activation (Enter/Space, real Tab focusability) shipped 2026-08-18, see follow-up note — Stage 10 now fully done for both input modes.
+
+---
+
+## Stage 11 — Panels / modals / related UI
+
+**Objective:** Implement real panel/modal UI and content per building.
+
+**Why this stage exists:** Completes the click interaction loop with actual product content.
+
+**Preconditions:** **Fully blocked** until you provide panel/modal content and design requirements (PRD §15, §24). No implementation guessing here.
+
+> **SUPERSEDED (2026-08-18)** — partially unblocked at direct user request: real panel *design* is now implemented (structure and style adapted 1:1 from the Glonari Global Campus reference's `#modal-overlay`/`#modal-card` — backdrop blur, card treatment, gold serif title, close button, all matching that reference's actual CSS values), but real *copy* is still not available, so every building's description is explicit placeholder text (2–3 sentences per building, each marked `// TODO: replace with real copy` in `main.js`'s `BUILDING_CONTENT` object), concept-matched to each building's implied role (News → media/announcements, Pulse → analytics/metrics, Persona Pavilion → flagship/premium, Digital Banker → financial module, Global Dream → member goals/aspirations, Global Connections → networking/community, Ancillary → auxiliary lifestyle services). All copy is in English regardless of the language used to request it, per explicit instruction. Architecture: `#modal-overlay` is a direct child of `<body>`, a sibling of `.stage-viewport` — never nested inside the parallax-transformed `.scene-world` — so it cannot move with the scene regardless of the pointer offset in effect at the moment a building is clicked (verified: moving the pointer, which would normally re-drive parallax, leaves the modal's bounding box pixel-identical while it's open). Building hover/click hit-testing is suspended for the duration (`modalOpen` guard in `main.js`) so the modal doesn't accidentally register hover/clicks on whatever building it visually covers. Closes via the close button, a backdrop (outside-card) click, or Escape — all three adapted directly from the reference's `closeModal()`. **Still blocked:** the real copy itself, and any panel content beyond a title + one paragraph (e.g. imagery, CTAs, deep links) — those remain exactly as undefined as before.
+>
+> **SUPERSEDED (2026-08-18, follow-up) — focus trap + restoration added.** Checked first whether the Glonari Global Campus reference had this to carry over, per instruction: it does not — its `openModal()`/`closeModal()` only move focus in and out (focus the close button on open, restore the triggering hotspot on close), with nothing stopping Tab from leaking past the modal to whatever's next in DOM order. So restoration was carried over (same pattern as the reference's `lastFocusedHotspot`, renamed `lastFocusedBuildingEl` here), and the trap itself was added new: a `keydown` handler active only while `modalOpen`, wrapping Tab/Shift+Tab between the first and last focusable element inside `#modal-card` (currently just the Close button, so both directions simply keep re-focusing it); plus a `focusin` safety net that pulls focus back into the modal if it ever lands outside `#modal-card` by some path other than Tab. This is a lightweight trap (Tab-interception + a focusin backstop), not a full `inert`/`aria-hidden`-on-the-rest-of-the-page isolation — sufficient for the current single-focusable-element modal, worth revisiting if Stage 11's eventual real content adds more interactive elements (links, CTAs) inside the card. Verified via Playwright: pressing Tab or Shift+Tab repeatedly while the modal is open never moves focus outside `#modal-card`; closing via Escape returns focus to the exact building element that opened it.
+
+**What will be implemented:** TBD entirely by your future requirements at that time.
+
+**Files likely to be affected:** TBD.
+
+**Existing elements that must be preserved:** All prior-stage systems (loading, movement, hover, click) must keep working once panels are layered in.
+
+**What must NOT be changed:** TBD.
+
+**Dependencies:** Stage 10, plus new requirements from you.
+
+**Risks:** Unknown until scoped.
+
+**Validation method:** TBD.
+
+**Acceptance criteria:** TBD.
+
+**Definition of Done:** TBD — this stage needs its own mini-requirements pass when it's time.
+
+---
+
+## Stage 12 — Animation and transition refinement
+
+**Objective:** Polish pass across all motion systems built so far (loading transition, global movement, hover transitions, panel/modal animation) for consistency of feel.
+
+**Why this stage exists:** Each prior stage ships its own motion in isolation; this stage checks they feel like one coherent system.
+
+**Preconditions:** Stages 4, 7, 9, 11 complete.
+
+**What will be analyzed:** Consistency of easing curves and durations across systems; any jank when multiple animations run simultaneously (e.g. loading-out transition while movement is also active).
+
+**What will be implemented:** Tuning only — adjusting existing durations/easings, not new features.
+
+**Files likely to be affected:** `styles.css`, `main.js` (constants/config values).
+
+**Existing elements that must be preserved:** All functional behavior from prior stages.
+
+**What must NOT be changed:** No new interactive features introduced here.
+
+**Dependencies:** All motion-producing stages above.
+
+**Risks:** Low — this is refinement, not new surface area.
+
+**Validation method:** Manual side-by-side comparison against the Stage 6 reference feel and internal consistency check.
+
+**Acceptance criteria:** All motion feels part of one coherent system.
+
+**Definition of Done:** Sign-off from visual/motion review.
+
+---
+
+## Stage 13 — Responsive behavior
+
+**Objective:** Validate the full experience (not just the static composition) across relevant viewport sizes.
+
+**Why this stage exists:** Stage 3 validated the static scene; this stage validates it once movement/hover/loading are all present, since those add new failure modes (e.g. Stage 5's headroom at extreme aspect ratios).
+
+**Preconditions:** Stages 4, 7, 9 (10/11 if ready) complete.
+
+**What will be analyzed:** Behavior at narrow desktop widths, ultra-wide desktop widths, and tablet widths; whether Stage 5's mask headroom holds at all of these.
+
+**What will be implemented:** Fixes only if issues are found — no redesign.
+
+**Files likely to be affected:** `styles.css`, possibly `main.js` amplitude constants if they need to scale with viewport.
+
+**Existing elements that must be preserved:** Composition proportions at all sizes.
+
+**What must NOT be changed:** No composition redesign.
+
+**Dependencies:** Prior interactive stages.
+
+**Risks:** Amplitude that's safe at one viewport size might expose edges at another if not made proportional in Stage 5/7.
+
+**Validation method:** Manual test across a matrix of viewport widths.
+
+**Acceptance criteria:** No edge exposure, no broken layout, at any tested width.
+
+**Definition of Done:** Responsive validation passes across the test matrix.
+
+---
+
+## Stage 14 — Mobile / touch behavior
+
+**Objective:** Define and implement what replaces cursor-based movement/hover on touch devices.
+
+**Why this stage exists:** PRD §19 flags this as entirely undefined today.
+
+**Preconditions:** ~~**Blocked on your decision** — no touch behavior should be invented without your input (e.g. static scene, tap-based reveal, device-tilt-based movement).~~ **RESOLVED (2026-08-21)** — decided by you in chat: no precondition remains. See the SUPERSEDED decision block below.
+
+**What will be implemented:** ~~TBD per your decision at that time; likely candidates to discuss: static scene with tap-to-open panels, or a toned-down device-orientation-based movement, or no movement at all on touch (keep it purely a desktop flourish).~~ **RESOLVED (2026-08-21)** — the "static scene with tap-to-open panels" candidate is the accepted answer, with no cursor parallax and no device-tilt movement. Concretely: the mobile static background (currently the flat `mobile/assets/images/glonari-global-mob.png`) gets an overlay of tap-target hit zones, one per building, positioned over that building's location in the static composition. Tapping a zone opens the same `#modal-overlay`/`#modal-card` modal used on desktop (`index.html`, driven today by `main.js`'s `openModal(building)` — see PRD §15/§20), with that building's section content — same modal, same content model as desktop, just reached by tap instead of by hover+click. No hover state exists or is simulated on mobile; a tap goes straight to open.
+
+**Files likely to be affected:** ~~`main.js` (touch/pointer event handling, feature detection), `styles.css` (any touch-specific states).~~ **RESOLVED (2026-08-21)** — those desktop paths don't apply; the actual mobile implementation lives in the separate `mobile/` tree: `mobile/index.html` (tap-zone markup + modal markup, likely ported from root `index.html`'s `#modal-overlay`/`#modal-card`), `mobile/styles.css` (tap-zone positioning/sizing, modal styling), and a new minimal script for `mobile/` (open/close on tap — `main.js`'s parallax/hover logic itself does not port over, only the modal-content/open/close behavior does). Exact file/script structure is an implementation detail for whoever codes this, not a further open decision.
+
+**Existing elements that must be preserved:** Desktop behavior from Stages 7–10 unaffected.
+
+**What must NOT be changed:** ~~TBD.~~ **RESOLVED (2026-08-21)** — no cursor-driven parallax, no per-building hover state (scale/glow), and no device-orientation/tilt movement may be added to mobile, now or later — this decision forecloses that option, it does not just defer it. Desktop's movement/hover system (Stages 7–10) stays mouse-only and untouched. Modal content/copy must stay identical to desktop's (FR-5) — only the trigger (tap vs. hover+click) differs.
+
+**Dependencies:** Stage 13. ~~and your decision on the desired touch behavior~~ — decision made; remaining dependency is implementation only.
+
+> **Interim fix, not Stage 14 (2026-08-18):** Reported bug — on a phone, only one building was visible; the rest of the scene appeared to be "missing." Root cause: the desktop cover-fit in `layout()` (Stage 5/6, PRD §16/§18) is deliberately height-driven and crops most of the composition's width, relying on mouse panning to reveal the rest (§16's "intentionally extends beyond the left/right viewport edges" note) — on a narrow/portrait viewport there is no mouse, so that crop hid 6 of 7 buildings permanently with no way to reveal them.
+>
+> ~~Temporary, minimal patch applied (explicitly requested as non-final, no full responsive/touch redesign): below `max-width: 767px`, `layout()` now computes `scale = viewportWidth / 2050` (fit full logical width) instead of the desktop `max(vw/2050, vh/800) * BLEED` cover formula, so the entire composition — all 7 buildings + plaza — fits within the screen width with no horizontal crop (letterboxed above/below instead). `styles.css` adds a matching `overflow-x: auto` on `.stage-viewport` under the same breakpoint purely as a rounding safety net. Desktop (`> 767px`) formula and rendering are completely untouched.~~
+>
+> **SUPERSEDED (2026-08-18)** — the width-fit patch above was rejected and fully reverted: it shrank the whole scene down to a small, letterboxed horizontal strip, which is not the desired look. Replaced by: mobile now uses the exact same unconditional cover-fit formula as desktop (`scale = max(vw/2050, vh/800) * BLEED`, no breakpoint branch at all in `layout()`). On a portrait phone this renders the scene large enough to fill the viewport's height, with the composition's left/right portions overflowing past the screen edges (clipped by `.stage-viewport`'s existing `overflow: hidden`, no scroll fallback needed) — same mechanism as desktop's own intentional horizontal overflow, just with no mouse available to pan it. Since the pan offset starts at `{0,0}` and nothing moves it on touch, the initial (and only) visible slice is naturally the horizontal center of the composition. `styles.css` has no mobile-specific rule at all now.
+>
+> This still does **not** resolve Stage 14: it makes the existing static composition render large and centered on narrow viewports instead of shrunk, but the composition's edges are still genuinely unreachable on touch (no pan, no tap-to-open — the click handler still depends on `hoveredBuilding`, only ever set by mouse `pointermove`). That real decision — tap-to-reveal vs. device-tilt vs. no movement on touch, per this stage's own options above — is still open and still blocked on your input.
+>
+> **SUPERSEDED (2026-08-21)** — the description above (and PRD §19), that mobile shares the exact same JS cover-fit formula as desktop with no separate files, no longer matches what exists on disk. A standalone `mobile/` directory now contains its own `index.html`, its own `styles.css`, and a single flat, pre-composited image (`mobile/assets/images/glonari-global-mob.png`, 440×956), shown via plain CSS `object-fit: cover` inside a fixed-size `.screen` container — not the JS `scale = max(vw/2050, vh/800) * BLEED` formula described above. There is no `main.js` in `mobile/` at all: no parallax, no pointer/touch movement, no hover, no click, no modal — it is a static picture. Nothing in the root `index.html` or `main.js` links to, redirects to, or otherwise wires visitors into `mobile/`; the two trees are currently disconnected from each other. This correction only brings the documentation in line with what actually exists — it is not an endorsement of this as the final Stage 14 decision. ~~The real touch-behavior decision this stage exists to make (tap-to-reveal vs. device-tilt vs. no movement, per the options above) is still open and still blocked on your input.~~
+>
+> **SUPERSEDED (2026-08-21) — Stage 14 decision: RESOLVED.** You decided the final mobile/touch model in chat: **no cursor parallax on mobile, ever** — not now, not as a future toned-down variant. In its place: the static mobile background (today's flat `mobile/assets/images/glonari-global-mob.png`, or whatever the mobile composition is at implementation time) is overlaid with tap-target hit zones, one per building. Tapping a zone opens the exact same modal used on desktop for that section (`#modal-overlay`/`#modal-card` in `index.html`, opened today via `main.js`'s `openModal(building)` for the desktop hover/click path — see PRD §15/§20) with that building's content. No hover state, no per-building glow/scale, no layer movement of any kind on mobile. This resolves the "static scene? tap-to-reveal? device-tilt?" question this stage was blocked on: the answer is static scene + tap-to-open, device-tilt is explicitly rejected, not deferred.
+>
+> This is a **decision record, not an implementation report** — as of this date, `mobile/` (per the SUPERSEDED note above) still has no tap zones, no modal, and no script at all; it is still just the flat image. Turning this decision into working code (adding the hit zones, porting/wiring the modal, writing the open/close script) is the remaining work for this stage and is not yet done.
+>
+> **IMPLEMENTED (2026-08-21)** — the above decision is now built, not just recorded. The modal's content/open/close/focus-trap logic was extracted out of `main.js` into a new shared module, **`section-modal.js`** (+ **`section-modal.css`** for its styling, previously inlined in `styles.css`), so desktop and mobile call the exact same code instead of mobile re-implementing it — `main.js` was refactored to call `window.SectionModal.create(...)` rather than own a second copy. `mobile/index.html` gained 7 absolutely-positioned `.tap-zone` elements, one per building, each carrying `data-building="building-*"` (the lookup key into `section-modal.js`'s shared `BUILDING_CONTENT`) plus `data-left`/`data-top`/`data-width`/`data-height` — real pixel coordinates measured directly against `glonari-global-mob.png` (440×956), the same convention desktop's `data-left`/`data-width` uses against its own 2050×800 frame. Actual positioning is the matching `.tap-zone-*` percentage rule in `mobile/styles.css` (each with the source pixel numbers in a comment); the `data-*` attributes are kept for the same documentation/future-JS-use reason desktop keeps its own. New `mobile/main.js` wires each zone's click/Enter/Space to `sectionModal.open(key, zone)`. No hover state, no parallax, no device-orientation code exists anywhere in `mobile/`.
+>
+> Verification performed: an automated headless-Chrome/DevTools-Protocol script drove all 7 mobile tap zones and, separately, all 7 desktop buildings (via focus+Enter) — confirmed each opens the modal with the correct title, moves focus to the close button, restores focus to the trigger on close, and that Escape also closes it; zero console exceptions on either page. Tap-zone alignment against the real image was verified visually (pixel-difference crops + a full annotated overlay checked against the source PNG) before being committed as CSS. **Not done: manual testing on a real touch device** (this section's own Validation method) — the automated check exercises the same DOM/JS path a real tap would, but real-device touch-target ergonomics (thumb size, zone spacing) has not been physically confirmed.
+>
+> **SUPERSEDED (2026-08-21, later same day)** — every note above still describes root `index.html` and `mobile/index.html` as two entry points nothing links together ("the two trees are currently disconnected", per this stage's own earlier SUPERSEDED note and PRD §19). That's no longer accurate: root `index.html` now carries a device gate — an inline `<script>` in `<head>`, run right after `<meta name="viewport">` and before any of that page's own stylesheets/assets, checking `window.matchMedia('(max-width: 767px)').matches` and calling `window.location.replace('mobile/index.html')` when true. 767px reuses this stage's own already-established mobile breakpoint rather than inventing a new one; `.replace()` (not `.href`) avoids leaving a back-button entry that would just bounce the visitor into another redirect. Full approach + rationale (why JS over a pure CSS media query, why in `<head>` before other resources, why viewport-width rather than touch/pointer capability, and the deliberate limitations — one-directional only, checked once on load rather than live on resize, no-JS fallback is the desktop scene) is written up in PRODUCT_REQUIREMENTS.md §19, not duplicated here. Verified via headless-browser checks at 375×812 (redirects to `mobile/index.html`) and 1440×900 (stays on `index.html`, `window.SectionModal` still loads) — no real-device check performed, same outstanding gap as this stage's own tap-zone verification above.
+
+**Risks:** ~~Device-orientation APIs require permission prompts on iOS Safari — a real UX/consent consideration if that direction is chosen.~~ **RESOLVED (2026-08-21)** — moot: device-orientation is rejected, not chosen, so this risk no longer applies. Remaining risk for the accepted approach: tap-zone hit areas must be positioned/sized accurately against the mobile background image and re-validated if that image is ever replaced or re-cropped, or taps will miss their intended building.
+
+**Validation method:** ~~Manual test on real touch devices (not just DevTools device emulation) if orientation APIs are involved.~~ **RESOLVED (2026-08-21)** — manual test on real touch devices (not just DevTools emulation): every tap zone opens the correct building's modal, no zone is missing/misaligned/overlapping a neighbor, and the modal itself (content, close, focus behavior) matches desktop's already-shipped behavior (§20).
+
+**Acceptance criteria:** ~~TBD per chosen behavior.~~ **RESOLVED (2026-08-21):** (1) every building has a tappable hit zone over its location in the mobile static composition; (2) tapping a zone opens `#modal-overlay`/`#modal-card` with that building's content, matching desktop's modal content 1:1; (3) no hover state, no cursor parallax, no device-orientation/tilt movement exists anywhere on mobile; (4) desktop's Stage 7–10 behavior is completely unaffected.
+
+**Definition of Done:** ~~TBD.~~ **RESOLVED (2026-08-21):** all four acceptance criteria above pass manual verification on a real touch device, and this stage's status moves from "decision resolved" to "implemented" once the tap zones + modal wiring actually exist in `mobile/` (they do not yet, as of this decision date).
+> **STATUS (2026-08-21, later same day):** code now exists (see the IMPLEMENTED note above) and criteria (1)–(4) pass automated verification; criterion (4)'s "unaffected" claim is confirmed by the same automated pass re-run against desktop. Stage is **implemented, pending real-device manual verification** — not yet "Done" by this line's own bar, since that bar is specifically manual-device testing, which has not happened.
+
+---
+
+## Stage 15 — Performance optimization
+
+**Objective:** Address rendering cost, animation-loop efficiency, and asset weight across the whole shipped system.
+
+**Why this stage exists:** PRD §17/§27 flag the ~18.5MB PNG asset weight and animation-loop cost as real risks once the loading screen and movement are both live.
+
+**Preconditions:** Stages 4, 7, 9 complete (there's a working system to profile).
+
+**What will be analyzed:** DevTools performance/network profiling; whether `requestAnimationFrame` work in Stage 7 is doing unnecessary computation per frame; whether image formats/sizes can be reduced without visible quality loss (subject to your approval before any asset is actually replaced, per the "do not replace assets with placeholders" constraint — this would be an explicit, approved optimization pass, not a placeholder swap).
+
+**What will be implemented:** Only after you approve: possibly re-exported/compressed image assets (same visual content, smaller files), animation loop micro-optimizations, `will-change`/compositor hints.
+
+**Files likely to be affected:** `assets/*.png` (only with explicit approval), `main.js`, `styles.css`.
+
+**Existing elements that must be preserved:** Visual fidelity — any asset optimization must be visually indistinguishable from the original.
+
+**What must NOT be changed:** No visual quality regression; no asset replaced with a placeholder.
+
+**Dependencies:** Stages 4, 7, 9.
+
+**Risks:** Over-compressing images could visibly degrade the Figma-accurate composition — must be checked carefully.
+
+**Validation method:** Before/after performance profiling; visual diff of any re-exported asset.
+
+**Acceptance criteria:** Measurable performance improvement with no visible quality loss.
+
+**Definition of Done:** Profiling shows acceptable frame budget; assets (if touched) are visually equivalent.
+
+---
+
+## Stage 16 — Accessibility / reduced motion
+
+**Objective:** Cross-cutting accessibility pass across all shipped systems.
+
+**Why this stage exists:** Individual stages implement their own reduced-motion branch as they go (per PRD §21); this stage verifies the aggregate result is actually good, not just individually compliant.
+
+**Preconditions:** Stages 4, 7, 9, 10 complete.
+
+**What will be analyzed:** `prefers-reduced-motion` behavior across loading, movement, and hover simultaneously; keyboard navigation path through interactive buildings; screen-reader announcement behavior for loading and (if ready) panels.
+
+**What will be implemented:** Fixes for any gaps found; this is a verification-and-fix stage, not a from-scratch build (the individual reduced-motion branches should already exist from their respective stages).
+
+**Files likely to be affected:** `styles.css`, `main.js`, `index.html` (ARIA attributes).
+
+**Existing elements that must be preserved:** All functional behavior.
+
+**What must NOT be changed:** N/A.
+
+**Dependencies:** Stages 4, 7, 9, 10.
+
+**Risks:** Reduced-motion users should not lose functional information (e.g. hover state) just because animation is off — must degrade to a static-but-clear state, not to nothing.
+
+**Validation method:** OS-level reduced-motion toggle test; keyboard-only navigation test; screen reader spot check.
+
+**Acceptance criteria:** Full functionality available without motion; full functionality available via keyboard.
+
+**Definition of Done:** Accessibility pass signed off.
+
+---
+
+## Stage 17 — Final visual comparison with Figma
+
+**Objective:** Confirm the shipped result still matches the original Figma composition at rest.
+
+**Why this stage exists:** Explicit requirement throughout this request — the Figma design must remain the visual reference and must not have drifted across all the preceding stages.
+
+**Preconditions:** All prior visual-affecting stages complete.
+
+**What will be analyzed:** Side-by-side comparison of the scene at rest (no mouse movement, no hover) against the original Figma frame/export.
+
+**What will be implemented:** Fixes only if drift is found.
+
+**Files likely to be affected:** `styles.css` only, if any fix is needed.
+
+**Existing elements that must be preserved:** Everything.
+
+**What must NOT be changed:** Nothing, ideally — this stage should find zero drift if all prior stages respected their "must preserve" sections.
+
+**Dependencies:** All prior stages.
+
+**Risks:** Low if prior stages were disciplined; this is the safety net.
+
+**Validation method:** Visual diff against Figma reference/export.
+
+**Acceptance criteria:** No unintended visual drift from the original composition.
+
+**Definition of Done:** Sign-off that the at-rest scene matches Figma.
+
+---
+
+## Stage 18 — Final interaction testing and cleanup
+
+**Objective:** End-to-end test of the complete, combined system, and final code cleanup.
+
+**Why this stage exists:** Individual stages test their own feature; this stage is the only point where loading → movement → hover → click → panels → responsive → mobile → reduced-motion are all exercised together, which is where integration bugs actually surface.
+
+**Preconditions:** All prior stages complete.
+
+**What will be analyzed:** Full user journeys combining all systems; console for stray errors/warnings; any dead code or leftover placeholder logic from earlier stages.
+
+**What will be implemented:** Bug fixes and cleanup only — no new features at this point.
+
+**Files likely to be affected:** Any file, as needed for fixes.
+
+**Existing elements that must be preserved:** Everything shipped in Stages 1–17.
+
+**What must NOT be changed:** No new feature scope introduced here.
+
+**Dependencies:** All prior stages.
+
+**Risks:** Integration bugs (e.g. loading-screen transition racing with an early mouse-move) are most likely to appear here.
+
+**Validation method:** Full manual regression pass across devices/viewports/browsers and motion preferences.
+
+**Acceptance criteria:** No known bugs; no console errors; no dead/placeholder code left in.
+
+**Definition of Done:** Project considered complete for this development cycle.
+
+---
+
+## Summary: stage dependency chain
+
+```
+1 Audit → 2 Structure prep → 3 Stabilize
+                                  │
+                                  ├──→ 4 Loading Screen (blocked: design TBD) ──┐
+                                  │                                            │
+                                  └──→ 5 Movement prep → 6 Aircord analysis    │
+                                              │                               │
+                                              └──→ 7 Global movement          │
+                                                        │                     │
+                                                        └──→ 8 Interactive architecture (blocked: which buildings)
+                                                                  │
+                                                                  ├──→ 9 Hover effects
+                                                                  │        │
+                                                                  │        └──→ 10 Click (blocked: what click does)
+                                                                  │                  │
+                                                                  │                  └──→ 11 Panels/modals (blocked: content)
+                                                                  │
+        ┌─────────────────────────────────────────────────────────┴─────────────────────────────┘
+        │
+        └──→ 12 Motion refinement → 13 Responsive → 14 Mobile/touch (implemented 2026-08-21: tap-zones + shared modal — pending real-device test)
+                                                            │
+                                                            └──→ 15 Performance → 16 A11y/reduced-motion
+                                                                        │
+                                                                        └──→ 17 Figma comparison → 18 Final testing/cleanup
+```
+
+Stages marked "blocked" cannot start until the corresponding PRD open question (§24) is answered.
+
+> **SUPERSEDED (2026-08-21)** — Stage 14's label above no longer reads "(blocked: touch UX decision)"; that decision is resolved (see Stage 14 above and PRD §19/§24 item 6), so the diagram now marks it "decided ... not yet implemented" instead of blocked. It is unblocked and ready to be coded, but the tap-zone/modal wiring itself does not exist yet.
+>
+> **SUPERSEDED (2026-08-21, later same day)** — "not yet implemented" is itself now out of date: the tap-zone/modal wiring described above exists (see Stage 14's IMPLEMENTED note), so the diagram label was updated again to "implemented ... pending real-device test" rather than removing this history.

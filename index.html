@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+  // Device gate (PRODUCT_REQUIREMENTS.md §19 / DEVELOPMENT_PLAN.md
+  // Stage 14): this desktop scene and mobile/index.html's static tap-zone
+  // scene are two independent entry points with no shared layout — a
+  // narrow/portrait viewport must never load this page's parallax scene
+  // at all, not just render it awkwardly. Runs synchronously, as the
+  // very first thing after <meta viewport> (so the media query already
+  // sees the real device width, not a pre-viewport-meta default) and
+  // before any stylesheet/asset below is requested, so a phone-sized
+  // viewport never fetches this page's desktop assets before leaving.
+  // 767px matches this project's own established mobile breakpoint (see
+  // Stage 14's history). .replace(), not .href, so the redirect doesn't
+  // leave a back-button entry that would just bounce the user right
+  // back here into another redirect.
+  if (window.matchMedia('(max-width: 767px)').matches) {
+    window.location.replace('mobile/index.html');
+  }
+</script>
+<title>Glonari Global Scene</title>
+<link rel="stylesheet" href="design-tokens.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="section-modal.css">
+</head>
+<body>
+  <div class="stage-viewport">
+  <div class="scene-world">
+  <div class="scene" data-name="Glonari-Global-Scene">
+
+    <div class="layer sky" data-depth="0.2">
+      <img src="assets/sky.png" alt="" class="fill cover">
+    </div>
+
+    <div class="layer building building-global-connections" data-left="2" data-width="299" tabindex="0" role="button" aria-label="Global Connections — open section">
+      <div class="building-lift">
+        <img src="assets/global-connections.png" alt="Global Connections building" class="fill cover">
+      </div>
+    </div>
+
+    <div class="layer building building-glonari-news" data-left="301" data-width="258" tabindex="0" role="button" aria-label="Glonari News — open section">
+      <div class="building-lift">
+        <img src="assets/glonari-news.png" alt="Glonari News building" class="fill cover">
+      </div>
+    </div>
+
+    <div class="layer building building-pulse" data-left="535" data-width="295" tabindex="0" role="button" aria-label="Glonari Pulse — open section">
+      <div class="building-lift">
+        <img src="assets/pulse.png" alt="Glonari Pulse building" class="fill cover">
+      </div>
+    </div>
+
+    <div class="layer building building-persona" data-left="783" data-width="507" tabindex="0" role="button" aria-label="Signature Persona Pavilion — open section">
+      <div class="building-lift">
+        <img src="assets/persona.png" alt="Signature Persona Pavilion building" class="fill cover">
+      </div>
+    </div>
+
+    <div class="layer building building-banker" data-left="1241" data-width="349.875" tabindex="0" role="button" aria-label="Digital Banker — open section">
+      <div class="building-lift">
+        <img src="assets/banker.png" alt="Digital Banker building" class="fill cover">
+      </div>
+    </div>
+
+    <div class="layer building building-global-dream" data-left="1563" data-width="261" tabindex="0" role="button" aria-label="Global Dream — open section">
+      <div class="building-lift">
+        <img src="assets/global-dream.png" alt="Global Dream building" class="fill cover">
+      </div>
+    </div>
+
+    <div class="layer building building-glonari-ancillary" data-left="1824" data-width="227" tabindex="0" role="button" aria-label="Glonari Ancillary — open section">
+      <div class="building-lift">
+        <img src="assets/glonari-ancillary.png" alt="Glonari Ancillary building" class="crop-ancillary">
+      </div>
+    </div>
+
+    <div class="layer plaza" data-depth="1.1">
+      <img src="assets/plaza.png" alt="Plaza with Glonari globe fountain" class="crop-plaza">
+    </div>
+
+  </div>
+  </div>
+  </div>
+
+  <!-- Section modal: structure/style adapted from the Glonari Global
+       Campus reference (#modal-overlay/#modal-card there). Deliberately a
+       sibling of .stage-viewport, not a child of it, so it's never inside
+       the parallax-transformed .scene-world subtree and can't move with
+       the scene regardless of the pointer offset at the moment it opens. -->
+  <div id="modal-overlay">
+    <div id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-desc">
+      <h2 id="modal-title"></h2>
+      <p id="modal-desc"></p>
+      <button id="modal-close" type="button">Close</button>
+    </div>
+  </div>
+
+  <div class="cursor-dot" aria-hidden="true"></div>
+  <div class="cursor-ring" aria-hidden="true"></div>
+
+  <script src="section-modal.js" defer></script>
+  <script src="main.js" defer></script>
+</body>
+</html>

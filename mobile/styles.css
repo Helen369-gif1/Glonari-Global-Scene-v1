@@ -1,0 +1,106 @@
+/* box-sizing/margin/padding reset lives in ../design-tokens.css (linked
+   in index.html before this file) — shared with desktop's styles.css,
+   not duplicated here. */
+
+html, body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: #0d0d0d;
+}
+
+.screen {
+  position: relative;
+  width: 440px;
+  height: 956px;
+  overflow: hidden;
+  background: #000;
+}
+
+.screen__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------- Building tap zones ----------
+   No hover state, no cursor parallax — Stage 14 decided (2026-08-21)
+   that mobile never gets either. Each zone is an invisible, absolutely
+   positioned hit target sized/placed in % of the .screen box, which is
+   exactly the source image's own 440x956 pixel size (see the data-left/
+   data-top/data-width/data-height attributes in index.html for the real
+   pixel numbers each rule below is computed from — kept there for the
+   same reason desktop keeps its own on .layer.building). Tapping one
+   opens the shared modal (section-modal.js) with that building's
+   content, same as desktop's click. */
+.tap-zone {
+  position: absolute;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tap-zone:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
+}
+
+/* Brief tap feedback only — not a hover state (there is no cursor to
+   hover with here); gives touch input the same "did that register"
+   acknowledgment a real <button> gets for free. */
+.tap-zone:active {
+  background: rgba(var(--gold-bright-rgb), 0.14);
+}
+
+.tap-zone-persona {
+  left: 26.136%;  /* 115 / 440 */
+  top: 5.021%;    /* 48 / 956 */
+  width: 47.727%; /* 210 / 440 */
+  height: 12.552%;/* 120 / 956 */
+}
+
+.tap-zone-global-connections {
+  left: 3.409%;   /* 15 / 440 */
+  top: 29.812%;   /* 285 / 956 */
+  width: 36.364%; /* 160 / 440 */
+  height: 18.096%;/* 173 / 956 */
+}
+
+.tap-zone-global-dream {
+  left: 60.227%;  /* 265 / 440 */
+  top: 29.812%;   /* 285 / 956 */
+  width: 36.364%; /* 160 / 440 */
+  height: 18.096%;/* 173 / 956 */
+}
+
+.tap-zone-glonari-news {
+  left: 2.273%;   /* 10 / 440 */
+  top: 52.824%;   /* 505 / 956 */
+  width: 42.045%; /* 185 / 440 */
+  height: 12.552%;/* 120 / 956 */
+}
+
+.tap-zone-banker {
+  left: 55.682%;  /* 245 / 440 */
+  top: 52.824%;   /* 505 / 956 */
+  width: 42.045%; /* 185 / 440 */
+  height: 12.552%;/* 120 / 956 */
+}
+
+.tap-zone-pulse {
+  left: 2.273%;   /* 10 / 440 */
+  top: 73.013%;   /* 698 / 956 */
+  width: 42.045%; /* 185 / 440 */
+  height: 16.527%;/* 158 / 956 */
+}
+
+.tap-zone-glonari-ancillary {
+  left: 55.682%;  /* 245 / 440 */
+  top: 73.013%;   /* 698 / 956 */
+  width: 42.045%; /* 185 / 440 */
+  height: 16.527%;/* 158 / 956 */
+}
