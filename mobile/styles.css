@@ -22,12 +22,15 @@ body {
   background: #000;
 }
 
-/* ---------- Layered mobile scene (2026-08-23 rebuild) ----------
-   Replaces the earlier single flattened glonari-global-mob.png. Layers,
-   back to front: sky (full-bleed backdrop) -> buildings (upper area,
-   horizontally scrollable, no carousel logic yet) -> plaza (static,
-   lower area) -> fountain (static, over the plaza). Plaza and fountain
-   never move or scale with anything above them. */
+/* ---------- Layered mobile scene, carousel rebuild (2026-08-23) ----------
+   Fixed-size bands down .screen's height, matching the reference mockup:
+     0%   - 37%  sky (clean, no buildings)
+     37%  - 63%  building carousel
+     63%  - 100% ground layer (assets/background.png, hedge + pavement)
+   with the ground layer's img and the carousel's own box sharing the
+   exact 63% coordinate, so there is no gap between a building's bottom
+   edge and the plaza by construction, not by approximation. Fountain is
+   a separate static layer on top of the ground layer. */
 
 .mobile-sky {
   position: absolute;
@@ -43,37 +46,63 @@ body {
   object-position: center top;
 }
 
-/* ---------- Building row ----------
-   Plain horizontally-scrollable strip, buildings in source order — no
-   swipe/carousel behavior yet (that's future work, not this pass). Each
-   .building-frame is a shared fixed-size box; the img inside uses
-   object-fit: contain + object-position: bottom so every (pre-autocropped
-   — see mobile/assets/buildings/) building sits on the same ground line
-   regardless of its own aspect ratio, before the per-building scale
-   multiplier below is applied on top to reflect each building's genuinely
-   different real-world scale. */
-.mobile-buildings {
+/* ---------- Building carousel ----------
+   A real looping carousel (see main.js), not native overflow scrolling:
+   `.carousel-track` is a flex row of 9 `.building-frame` slides (a
+   cloned last + the 7 real buildings in source order + a cloned first,
+   for seamless wrap) moved via JS-controlled `transform: translateX()`.
+   `.carousel-viewport` clips it with `overflow: hidden` — there is no
+   native scrollbar to begin with, since nothing here ever scrolls, only
+   transforms. */
+.carousel {
   position: absolute;
   left: 0;
   right: 0;
-  top: 42%;
-  height: 34%;
+  top: 37%;
+  height: 26%;
   z-index: 1;
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-  padding: 0 18px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
 }
 
+.carousel-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.carousel-viewport::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.carousel-track {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  transition: transform 340ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+
+.carousel-track.no-anim {
+  transition: none;
+}
+
+/* Each slide is a fixed-width slot (kept in sync with SLOT_WIDTH in
+   main.js). At the 440px viewport width this leaves ~105px of the
+   neighboring slide peeking in on each side of the active one — a
+   45%-ish reveal, matching the reference mockup's partially-visible
+   side buildings. */
 .building-frame {
   position: relative;
-  flex: 0 0 auto;
-  width: 148px;
+  flex: 0 0 230px;
   height: 100%;
   -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
 }
 
 .building-frame img {
@@ -83,6 +112,28 @@ body {
   object-position: bottom center;
   display: block;
   transform-origin: bottom center;
+  /* Two independent multipliers combined: --bldg-scale corrects each
+     building's genuinely different real-world/export scale (same
+     confirmed values as the prior static-row pass); --active-scale is
+     the carousel's own center-vs-side emphasis. Both are plain CSS
+     custom properties so they can be transitioned smoothly on the same
+     `transform` property instead of one overwriting the other. */
+  transform: scale(calc(var(--bldg-scale, 1) * var(--active-scale, 0.82)));
+  transition: transform 340ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 260ms ease, filter 260ms ease;
+}
+
+.building-frame:not(.is-active) img {
+  opacity: 0.7;
+  filter: saturate(0.85) brightness(0.92);
+}
+
+.building-frame.is-active img {
+  opacity: 1;
+  filter: none;
+}
+
+.building-frame.is-active {
+  --active-scale: 1;
 }
 
 .building-frame:focus-visible {
@@ -90,23 +141,95 @@ body {
   outline-offset: -2px;
 }
 
-/* Per-building scale multipliers (applied on top of the shared frame's
-   object-fit: contain) — see the confirmed values for this rebuild. */
-.building-banker img              { transform: scale(0.90); }
-.building-persona img             { transform: scale(0.86); }
-.building-global-connections img  { transform: scale(0.96); }
-.building-glonari-ancillary img   { transform: scale(0.96); }
-.building-glonari-news img        { transform: scale(0.98); }
-.building-pulse img               { transform: scale(0.98); }
-.building-global-dream img        { transform: scale(1.00); }
+/* Per-building base scale multipliers (unchanged from the prior pass). */
+.building-banker              { --bldg-scale: 0.90; }
+.building-persona             { --bldg-scale: 0.86; }
+.building-global-connections  { --bldg-scale: 0.96; }
+.building-glonari-ancillary   { --bldg-scale: 0.96; }
+.building-glonari-news        { --bldg-scale: 0.98; }
+.building-pulse                { --bldg-scale: 0.98; }
+.building-global-dream        { --bldg-scale: 1.00; }
 
-/* ---------- Plaza + fountain (static, never move or scale) ---------- */
+/* ---------- Prev/next arrows ---------- */
+.carousel-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(13, 13, 13, 0.38);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.carousel-arrow:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.carousel-arrow--prev { left: 6px; }
+.carousel-arrow--next { right: 6px; }
+
+/* ---------- Pagination dots ----------
+   The carousel band runs edge-to-edge down to the exact seam with the
+   ground layer (zero gap, by design — see above), so there is no free
+   sliver of empty space between buildings and plaza to put a dots row
+   in. Anchored just *below* the seam instead, over the hedge portion of
+   the ground layer's own artwork (z-index above `.mobile-plaza`) —
+   enough visual contrast there against the buildings' own busy facades. */
+.carousel-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(63% + 6px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.carousel-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: width 200ms ease, border-radius 200ms ease, background 200ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.carousel-dot.is-active {
+  width: 18px;
+  border-radius: 4px;
+  background: var(--gold-bright);
+}
+
+.carousel-dot:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* ---------- Ground layer (hedge + plaza) + fountain ----------
+   Static — never move or scale with the carousel above them. */
 .mobile-plaza {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 24%;
+  height: 37%;
   z-index: 2;
   overflow: hidden;
   pointer-events: none;
@@ -117,14 +240,14 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center bottom;
+  object-position: center top;
 }
 
 .mobile-fountain {
   position: absolute;
   left: 50%;
-  bottom: 9%;
-  width: 34%;
+  bottom: 8%;
+  width: 32%;
   z-index: 3;
   transform: translateX(-50%);
   pointer-events: none;
