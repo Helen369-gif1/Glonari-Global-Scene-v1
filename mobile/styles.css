@@ -23,14 +23,23 @@ body {
 }
 
 /* ---------- Layered mobile scene, carousel rebuild (2026-08-23) ----------
-   Fixed-size bands down .screen's height, matching the reference mockup:
-     0%   - 37%  sky (clean, no buildings)
-     37%  - 63%  building carousel
-     63%  - 100% ground layer (assets/background.png, hedge + pavement)
-   with the ground layer's img and the carousel's own box sharing the
-   exact 63% coordinate, so there is no gap between a building's bottom
-   edge and the plaza by construction, not by approximation. Fountain is
-   a separate static layer on top of the ground layer. */
+   Bands down .screen's height, matching the reference mockup:
+     0%              - 37%   sky (clean, no buildings)
+     37%             - ~54%  building carousel
+     ~54% (956-442px) - 100% ground layer (assets/background.png, hedge + pavement)
+   The ground layer is rendered at its own true 440x442 cropped size
+   (mobile/assets/background-cropped.png, autocropped from the shared
+   assets/background.png) rather than force-fit/cropped into an arbitrary
+   37%-of-screen box — .screen is a fixed 440px-wide frame that exactly
+   matches that asset's native width, so at `height: 442px` it needs no
+   scaling or object-fit cropping at all, and the hedge/steps/pavement
+   read at their real, undistorted proportions (2026-08-23, later still —
+   see the matching DEVELOPMENT_PLAN.md Stage 14 note; the earlier
+   `height: 37%` + `object-fit: cover` version cropped ~88px/20% of real
+   content off the bottom, which is what threw the proportions off vs the
+   reference mockup). The carousel band's `top`/`height` below are derived
+   from the same `442px` constant so it still shares its exact bottom
+   coordinate with the ground layer's top — zero gap, by construction. */
 
 .mobile-sky {
   position: absolute;
@@ -59,7 +68,9 @@ body {
   left: 0;
   right: 0;
   top: 37%;
-  height: 26%;
+  /* Spans from the sky boundary down to the ground layer's top edge
+     (`100% - 442px`) — see the ground-layer comment above. */
+  height: calc(63% - 442px);
   z-index: 1;
 }
 
@@ -112,17 +123,28 @@ body {
   object-position: bottom center;
   display: block;
   transform-origin: bottom center;
-  /* Two independent multipliers combined: --bldg-scale corrects each
-     building's genuinely different real-world/export scale (same
-     confirmed values as the prior static-row pass); --active-scale is
-     the carousel's own center-vs-side emphasis. Both are plain CSS
-     custom properties so they can be transitioned smoothly on the same
-     `transform` property instead of one overwriting the other. */
-  transform: scale(calc(var(--bldg-scale, 1) * var(--active-scale, 0.82)));
+  /* Active state: just --bldg-scale (each building's real-world/export
+     scale correction) applied to whatever object-fit: contain already
+     produced — NOT multiplied by a second "active" factor on top of it
+     (that was the earlier double-shrink bug: every building, active or
+     not, was penalized by an extra 0.82x it never needed while active).
+     --bldg-scale values were retuned for this pass now that the ground
+     layer's corrected size (see above) also gave every building a
+     shorter, wider carousel frame to fit into — most buildings already
+     reach ~100% of that frame's height from object-fit: contain alone
+     now; --bldg-scale mostly just reflects small real relative-size
+     differences, except Persona (a genuinely low/wide rotunda, so it
+     stays width-bound even in the new frame) which needs >1 to reach a
+     comparable visual height to its neighbors. */
+  transform: scale(var(--bldg-scale, 1));
   transition: transform 340ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 260ms ease, filter 260ms ease;
 }
 
+/* Side (inactive) buildings: a single extra discount factor multiplied
+   on top of the same --bldg-scale, so relative size differences between
+   buildings stay consistent whether a building is active or peeking. */
 .building-frame:not(.is-active) img {
+  transform: scale(calc(var(--bldg-scale, 1) * 0.6));
   opacity: 0.7;
   filter: saturate(0.85) brightness(0.92);
 }
@@ -132,18 +154,16 @@ body {
   filter: none;
 }
 
-.building-frame.is-active {
-  --active-scale: 1;
-}
-
 .building-frame:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: -2px;
 }
 
-/* Per-building base scale multipliers (unchanged from the prior pass). */
-.building-banker              { --bldg-scale: 0.90; }
-.building-persona             { --bldg-scale: 0.86; }
+/* Per-building base scale multipliers — retuned for the corrected ground
+   layer / carousel band height (see above); only Persona changed from
+   the prior pass's values. */
+.building-banker              { --bldg-scale: 0.96; }
+.building-persona             { --bldg-scale: 1.13; }
 .building-global-connections  { --bldg-scale: 0.96; }
 .building-glonari-ancillary   { --bldg-scale: 0.96; }
 .building-glonari-news        { --bldg-scale: 0.98; }
@@ -190,7 +210,7 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(63% + 6px);
+  top: calc(100% - 442px + 6px);
   z-index: 4;
   display: flex;
   align-items: center;
@@ -229,7 +249,10 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 37%;
+  /* True size of mobile/assets/background-cropped.png at .screen's fixed
+     440px width — see the layered-scene comment above. Not a percentage:
+     this asset is shown at its real, undistorted aspect ratio. */
+  height: 442px;
   z-index: 2;
   overflow: hidden;
   pointer-events: none;
@@ -239,15 +262,15 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center top;
 }
 
 .mobile-fountain {
   position: absolute;
-  left: 50%;
-  bottom: 8%;
-  width: 32%;
+  left: 52%;
+  bottom: 20%;
+  width: 80%;
   z-index: 3;
   transform: translateX(-50%);
   pointer-events: none;
