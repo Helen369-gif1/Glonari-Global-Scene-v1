@@ -9,34 +9,65 @@
   <link rel="stylesheet" href="../section-modal.css" />
 </head>
 <body>
-  <!-- Static mobile scene (Stage 14, decided 2026-08-21): a single flat
-       background image, no parallax/hover, with tap-target zones
-       overlaid on each building — see DEVELOPMENT_PLAN.md Stage 14 /
-       PRODUCT_REQUIREMENTS.md §19. data-left/data-top/data-width/
-       data-height are real pixel coordinates measured directly against
-       glonari-global-mob.png (440x956), the same convention desktop's
-       .layer.building data-left/data-width uses against its own 2050x800
-       frame; actual positioning is the matching %-based .tap-zone-* rule
-       in styles.css (each with the source pixel numbers in a comment),
-       not these attributes — they're kept for the same documentation/
-       future-JS-use reason desktop keeps its own. data-building is the
-       key section-modal.js looks up content by. -->
+  <!-- Mobile scene, layered rebuild (2026-08-23) — replaces the earlier
+       flat glonari-global-mob.png + pixel-coordinate .tap-zone-* overlay
+       (Stage 14, 2026-08-21) documented in DEVELOPMENT_PLAN.md Stage 14
+       and PRODUCT_REQUIREMENTS.md §19; see the SUPERSEDED notes there for
+       the full history. Assets are the same source files desktop's
+       index.html uses from the shared root assets/ folder (sky.png,
+       plaza.png, fountain.png, and the 7 "* frontal.png" building
+       sources), not a separate mobile-only asset set. The 7 building
+       images are pre-autocropped to their visible content bounding box
+       (see mobile/assets/buildings/*-frontal-cropped.png — generated
+       once from the shared source files, kept as static files rather
+       than cropped at runtime) so each stands on a common ground line
+       inside its shared .building-frame instead of floating at whatever
+       offset its original Figma export's transparent padding happened to
+       leave. This pass is visual structure/asset placement only — no
+       swipe/carousel behavior yet; the building row is a plain
+       horizontally-scrollable strip in source order. -->
   <main class="screen" aria-label="Glonari Global — mobile scene">
-    <img class="screen__image" src="assets/images/glonari-global-mob.png" alt="Glonari Global mobile screen" width="440" height="956" />
+    <div class="mobile-sky">
+      <img src="../assets/sky.png" alt="" class="mobile-sky__image" />
+    </div>
 
-    <div class="tap-zone tap-zone-persona" data-building="building-persona" data-left="115" data-top="48" data-width="210" data-height="120" tabindex="0" role="button" aria-label="Signature Persona Pavilion — open section"></div>
+    <div class="mobile-buildings">
+      <div class="building-frame building-persona" data-building="building-persona" tabindex="0" role="button" aria-label="Signature Persona Pavilion — open section">
+        <img src="assets/buildings/persona-frontal-cropped.png" alt="Signature Persona Pavilion building" />
+      </div>
 
-    <div class="tap-zone tap-zone-global-connections" data-building="building-global-connections" data-left="15" data-top="285" data-width="160" data-height="173" tabindex="0" role="button" aria-label="Global Connections — open section"></div>
+      <div class="building-frame building-banker" data-building="building-banker" tabindex="0" role="button" aria-label="Digital Banker — open section">
+        <img src="assets/buildings/banker-frontal-cropped.png" alt="Digital Banker building" />
+      </div>
 
-    <div class="tap-zone tap-zone-global-dream" data-building="building-global-dream" data-left="265" data-top="285" data-width="160" data-height="173" tabindex="0" role="button" aria-label="Global Dream — open section"></div>
+      <div class="building-frame building-global-connections" data-building="building-global-connections" tabindex="0" role="button" aria-label="Global Connections — open section">
+        <img src="assets/buildings/global-connections-frontal-cropped.png" alt="Global Connections building" />
+      </div>
 
-    <div class="tap-zone tap-zone-glonari-news" data-building="building-glonari-news" data-left="10" data-top="505" data-width="185" data-height="120" tabindex="0" role="button" aria-label="Glonari News — open section"></div>
+      <div class="building-frame building-global-dream" data-building="building-global-dream" tabindex="0" role="button" aria-label="Global Dream — open section">
+        <img src="assets/buildings/global-dream-frontal-cropped.png" alt="Global Dream building" />
+      </div>
 
-    <div class="tap-zone tap-zone-banker" data-building="building-banker" data-left="245" data-top="505" data-width="185" data-height="120" tabindex="0" role="button" aria-label="Digital Banker — open section"></div>
+      <div class="building-frame building-glonari-ancillary" data-building="building-glonari-ancillary" tabindex="0" role="button" aria-label="Glonari Ancillary — open section">
+        <img src="assets/buildings/glonari-ancillary-frontal-cropped.png" alt="Glonari Ancillary building" />
+      </div>
 
-    <div class="tap-zone tap-zone-pulse" data-building="building-pulse" data-left="10" data-top="698" data-width="185" data-height="158" tabindex="0" role="button" aria-label="Glonari Pulse — open section"></div>
+      <div class="building-frame building-glonari-news" data-building="building-glonari-news" tabindex="0" role="button" aria-label="Glonari News — open section">
+        <img src="assets/buildings/glonari-news-frontal-cropped.png" alt="Glonari News building" />
+      </div>
 
-    <div class="tap-zone tap-zone-glonari-ancillary" data-building="building-glonari-ancillary" data-left="245" data-top="698" data-width="185" data-height="158" tabindex="0" role="button" aria-label="Glonari Ancillary — open section"></div>
+      <div class="building-frame building-pulse" data-building="building-pulse" tabindex="0" role="button" aria-label="Glonari Pulse — open section">
+        <img src="assets/buildings/pulse-frontal-cropped.png" alt="Glonari Pulse building" />
+      </div>
+    </div>
+
+    <div class="mobile-plaza">
+      <img src="../assets/plaza.png" alt="" class="mobile-plaza__image" />
+    </div>
+
+    <div class="mobile-fountain">
+      <img src="../assets/fountain.png" alt="Glonari globe fountain" class="mobile-fountain__image" />
+    </div>
   </main>
 
   <!-- Same #modal-overlay/#modal-card markup as desktop's index.html —
