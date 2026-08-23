@@ -23,23 +23,29 @@ body {
 }
 
 /* ---------- Layered mobile scene, carousel rebuild (2026-08-23) ----------
-   Bands down .screen's height, matching the reference mockup:
-     0%              - 37%   sky (clean, no buildings)
-     37%             - ~54%  building carousel
-     ~54% (956-442px) - 100% ground layer (assets/background.png, hedge + pavement)
-   The ground layer is rendered at its own true 440x442 cropped size
-   (mobile/assets/background-cropped.png, autocropped from the shared
-   assets/background.png) rather than force-fit/cropped into an arbitrary
-   37%-of-screen box — .screen is a fixed 440px-wide frame that exactly
-   matches that asset's native width, so at `height: 442px` it needs no
-   scaling or object-fit cropping at all, and the hedge/steps/pavement
-   read at their real, undistorted proportions (2026-08-23, later still —
-   see the matching DEVELOPMENT_PLAN.md Stage 14 note; the earlier
-   `height: 37%` + `object-fit: cover` version cropped ~88px/20% of real
-   content off the bottom, which is what threw the proportions off vs the
-   reference mockup). The carousel band's `top`/`height` below are derived
-   from the same `442px` constant so it still shares its exact bottom
-   coordinate with the ground layer's top — zero gap, by construction. */
+   Bands down .screen's fixed 956px height, all fixed px (2026-08-23,
+   later still — no more %/calc() here, so nothing shifts if any one
+   band's own numbers change independently):
+     0px   - 254px  sky (clean, no buildings)
+     254px - 514px  building carousel (260px tall)
+     514px - 956px  ground layer (assets/background.png, hedge + pavement, 442px tall)
+   254 + 260 + 442 = 956, exactly. The ground layer is rendered at its own
+   true 440x442 cropped size (mobile/assets/background-cropped.png,
+   autocropped from the shared assets/background.png, ~46% of screen
+   height) rather than force-fit/cropped into an arbitrary box — .screen
+   is a fixed 440px-wide frame that exactly matches that asset's native
+   width, so at `height: 442px` it needs no scaling or object-fit
+   cropping at all, and the hedge/steps/pavement read at their real,
+   undistorted proportions with zero content loss (confirmed via a full
+   alpha-channel scan: the file has no leftover transparent margin to
+   trim, only real hedge/plaza content top to bottom — see the matching
+   DEVELOPMENT_PLAN.md Stage 14 note). The missing height this leaves the
+   carousel band relative to the reference mockup's own ~37%/~63% split
+   is deliberately taken from the sky band instead (254px, not 354px) —
+   the ground layer's real proportions are the fixed, load-bearing
+   constraint now; sky/carousel absorb the difference. `.carousel`'s
+   `top`/`height` and `.mobile-plaza`'s `height` are the three numbers
+   that must keep summing to 956px if any of them ever changes. */
 
 .mobile-sky {
   position: absolute;
@@ -67,10 +73,10 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  top: 37%;
-  /* Spans from the sky boundary down to the ground layer's top edge
-     (`100% - 442px`) — see the ground-layer comment above. */
-  height: calc(63% - 442px);
+  /* Fixed px, kept in sync with the ground layer's fixed 442px height —
+     see the layered-scene comment above. 254 + 260 + 442 = 956. */
+  top: 254px;
+  height: 260px;
   z-index: 1;
 }
 
@@ -210,7 +216,8 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(100% - 442px + 6px);
+  /* 6px below the carousel/ground seam at 514px (254 + 260). */
+  top: 520px;
   z-index: 4;
   display: flex;
   align-items: center;
