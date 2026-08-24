@@ -268,8 +268,25 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  /* 6px below the carousel/ground seam at 514px (254 + 260). */
-  top: 520px;
+  /* background-cropped.png (the ground-layer source, rendered 1:1 at
+     .mobile-plaza's fixed 440×442 box) has ~10px of fully transparent
+     padding above its opaque content, so the old 520px (only 6px below
+     the 514px seam) landed the dots row in that transparent strip —
+     visually ambiguous, neither clearly on the hedge nor clearly on a
+     building, which read as "lost at the seam". The hedge itself only
+     becomes fully opaque and solid-green all the way across the dots'
+     ~108px width (they're centered, x166–274 of 440) from image-relative
+     y≈12 to y≈37 (screen 526–551) — below y≈38 a central staircase and
+     two flanking planter curbs cut into that same width, so a row
+     placed there is partly on hedge and partly on cream stairs/curb,
+     confirmed by headless screenshot at the 555–575px range this was
+     first tried against (measurably worse than a value inside 526–551,
+     not just a style preference). At the dots row's real rendered
+     height (7px, not the 18px the active dot's *width* grows to), 540px
+     centers the row at image-y 26–33 — comfortably inside the clean
+     band, ~4px of margin above the staircase lip and none of the
+     transparent strip above. */
+  top: 540px;
   z-index: 4;
   display: flex;
   align-items: center;
