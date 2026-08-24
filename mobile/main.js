@@ -21,10 +21,13 @@
   // Kept in sync with `.building-frame { margin-right }` in styles.css.
   // Slots overlap by this much (pulling neighbors closer without
   // touching SLOT_WIDTH), so the actual per-position translateX distance
-  // is SLOT_WIDTH - OVERLAP, not SLOT_WIDTH itself. 70 was tuned against
-  // the reference mockup and checked against all 7 buildings as both
-  // left and right neighbor — see the styles.css comment for detail.
-  const OVERLAP = 70;
+  // is SLOT_WIDTH - OVERLAP, not SLOT_WIDTH itself. 70 fully closed the
+  // gap (neighbors touching/overlapping, no visible sky between them) —
+  // reduced to 30, which keeps a clearly visible gap while still pulling
+  // neighbors noticeably closer than the pre-overlap (OVERLAP 0) spacing;
+  // checked against all 7 buildings as both left and right neighbor —
+  // see the styles.css comment for detail.
+  const OVERLAP = 30;
   const STEP = SLOT_WIDTH - OVERLAP;
 
   const track = document.getElementById('carousel-track');
@@ -61,6 +64,12 @@
 
     frames.forEach((frame, i) => {
       frame.classList.toggle('is-active', i === pos);
+      // Distinguishes which side of the active slide a peeking neighbor
+      // sits on, so styles.css can mirror the ¾-angled face on only one
+      // side (see the .building-face--angled comment there) — the same
+      // angled render is otherwise reused unmirrored on both sides.
+      frame.classList.toggle('is-prev', i === pos - 1);
+      frame.classList.toggle('is-next', i === pos + 1);
     });
 
     const activeReal = realIndexFromPosition(pos);

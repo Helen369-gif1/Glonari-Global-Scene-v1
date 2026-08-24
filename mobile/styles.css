@@ -123,14 +123,17 @@ body {
   height: 100%;
   /* Negative margin pulls slots closer together (kept in sync with
      OVERLAP in main.js, which uses the same number to shrink the
-     translateX step between positions to match). Each of the 7 building
-     canvases already carries its own transparent padding beyond the
-     guaranteed 46px margin from the 60% side-building scale (see
-     .building-frame:not(.is-active) below), so 70px was reached
-     empirically against the reference mockup, then checked against all
-     7 buildings as both left and right neighbor — no clipping on any of
-     them (verified via headless screenshot, 2026-08-24). */
-  margin-right: -70px;
+     translateX step between positions to match). 70px fully closed the
+     gap between neighbors (touching/overlapping, no visible sky between
+     them — see the main.js comment); reduced to 30px, which keeps a
+     clearly visible gap while still pulling neighbors noticeably closer
+     than the pre-overlap (0px) spacing. Each of the 7 building canvases
+     already carries its own transparent padding beyond the guaranteed
+     46px margin from the 60% side-building scale (see
+     .building-frame:not(.is-active) below), so 30px was checked against
+     all 7 buildings as both left and right neighbor — no clipping on any
+     of them (verified via headless screenshot, 2026-08-24). */
+  margin-right: -30px;
   -webkit-tap-highlight-color: transparent;
   cursor: pointer;
 }
@@ -169,6 +172,55 @@ body {
 
 .building-frame.is-active .building-face {
   filter: none;
+}
+
+/* The ¾-angled source is reused unmirrored on both peeking sides, but
+   each render is a single fixed camera shot — the same image can't
+   correctly face both left (as the is-prev neighbor, front should point
+   right toward the centered building) and right (as is-next, front
+   should point left) without mirroring one side. The 7 renders do NOT
+   share one consistent camera azimuth: banker/global-dream/
+   glonari-ancillary read as one convention (unmirrored is-prev
+   correctly points that front toward center — mirroring is-next
+   instead, the opposite of what's below, was tried and confirmed wrong
+   by screenshot: every building turned away from center instead of
+   toward it, so the sides here are deliberately the reverse of that),
+   while global-connections/glonari-news/pulse are the opposite
+   convention, needing the opposite fix, in the override block below.
+   Persona reads close enough to symmetric (a round rotunda) that either
+   choice looks the same. So a single global rule can only get the
+   majority right; this mirrors is-prev by default (correct for the
+   majority) and overrides back to the opposite side for the three
+   outlier buildings below. Same specificity as the scale(0.6) rule
+   above (2 classes + 1 class), so this must stay later in the cascade
+   to win; combines scaleX(-1) with the unchanged scale(0.6) in one
+   value since `transform` isn't additive across rules. Known tradeoff,
+   not fixed here: mirroring also flips whatever facade signage text the
+   angled render carries, so the building name reads backwards on
+   whichever side ends up mirrored — accepted because every one of the 7
+   angled renders carries that text on its front face, so no choice of
+   which side to mirror avoids it, and the wrong-facing direction this
+   fixes is the more visible defect at the peeking side's
+   60%-scale/0.7-opacity size. */
+.building-frame.is-prev .building-face--angled {
+  transform: scale(0.6) scaleX(-1);
+}
+
+/* Outliers (see comment above): global-connections, glonari-news, and
+   pulse need the mirror on the opposite side from every other building
+   — reset is-prev back to unmirrored and mirror is-next instead, for
+   just these three. One class more specific than the two rules above,
+   so these win regardless of cascade order. */
+.building-frame.building-global-connections.is-prev .building-face--angled,
+.building-frame.building-glonari-news.is-prev .building-face--angled,
+.building-frame.building-pulse.is-prev .building-face--angled {
+  transform: scale(0.6);
+}
+
+.building-frame.building-global-connections.is-next .building-face--angled,
+.building-frame.building-glonari-news.is-next .building-face--angled,
+.building-frame.building-pulse.is-next .building-face--angled {
+  transform: scale(0.6) scaleX(-1);
 }
 
 .building-frame:focus-visible {
