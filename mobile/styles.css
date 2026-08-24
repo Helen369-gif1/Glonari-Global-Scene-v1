@@ -141,11 +141,10 @@ body {
 
 /* Active (centered) building shows its frontal face; side buildings
    show the ¾-angled face — crossfaded via opacity, not swapped abruptly. */
-.building-face--angled { opacity: 0; }
 .building-frame.is-active .building-face--frontal { opacity: 1; }
 .building-frame.is-active .building-face--angled { opacity: 0; }
 .building-frame:not(.is-active) .building-face--frontal { opacity: 0; }
-.building-frame:not(.is-active) .building-face--angled { opacity: 1; }
+.building-frame:not(.is-active) .building-face--angled { opacity: 0.7; }
 
 /* Side (inactive) buildings: a single discount factor so they read as
    smaller, peeking neighbors next to the active building. Applies to
