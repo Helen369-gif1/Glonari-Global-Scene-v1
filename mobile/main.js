@@ -14,8 +14,18 @@
 
   const REAL_COUNT = 7; // persona, banker, global-connections, global-dream, glonari-ancillary, glonari-news, pulse
 
-  // Kept in sync with `.building-frame { flex-basis }` in styles.css.
+  // Kept in sync with `.building-frame { flex-basis }` in styles.css —
+  // this is slot SIZE, unrelated to the spacing overlap below.
   const SLOT_WIDTH = 230;
+
+  // Kept in sync with `.building-frame { margin-right }` in styles.css.
+  // Slots overlap by this much (pulling neighbors closer without
+  // touching SLOT_WIDTH), so the actual per-position translateX distance
+  // is SLOT_WIDTH - OVERLAP, not SLOT_WIDTH itself. 70 was tuned against
+  // the reference mockup and checked against all 7 buildings as both
+  // left and right neighbor — see the styles.css comment for detail.
+  const OVERLAP = 70;
+  const STEP = SLOT_WIDTH - OVERLAP;
 
   const track = document.getElementById('carousel-track');
   const dotsContainer = document.getElementById('carousel-dots');
@@ -46,7 +56,7 @@
 
   function render(pos, animate) {
     track.classList.toggle('no-anim', !animate);
-    const tx = centerOffset - pos * SLOT_WIDTH;
+    const tx = centerOffset - pos * STEP;
     track.style.transform = `translateX(${tx}px)`;
 
     frames.forEach((frame, i) => {
@@ -121,7 +131,7 @@
     dragging = true;
     dragStartX = event.clientX;
     dragDeltaX = 0;
-    dragBaseTx = centerOffset - position * SLOT_WIDTH;
+    dragBaseTx = centerOffset - position * STEP;
     track.classList.add('no-anim');
     if (viewportEl.setPointerCapture) viewportEl.setPointerCapture(event.pointerId);
   }
@@ -137,7 +147,7 @@
     dragging = false;
     track.classList.remove('no-anim');
 
-    const threshold = SLOT_WIDTH * 0.18;
+    const threshold = STEP * 0.18;
     if (dragDeltaX <= -threshold) {
       goTo(position + 1, true);
     } else if (dragDeltaX >= threshold) {

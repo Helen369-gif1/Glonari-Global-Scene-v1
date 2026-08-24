@@ -73,9 +73,11 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  /* Fixed px, kept in sync with the ground layer's fixed 442px height —
-     see the layered-scene comment above. 254 + 260 + 442 = 956. */
-  top: 254px;
+  /* 254 (the sum-to-956 value, see the layered-scene comment above) + a
+     deliberate 20px sink so building bases land under the ground layer's
+     top edge (514px, still bottom:0/height:442px, unmoved) instead of
+     stopping exactly at the seam — see the ground-layer comment below. */
+  top: 274px;
   height: 260px;
   z-index: 1;
 }
@@ -113,11 +115,22 @@ body {
    main.js). At the 440px viewport width this leaves ~105px of the
    neighboring slide peeking in on each side of the active one — a
    45%-ish reveal, matching the reference mockup's partially-visible
-   side buildings. */
+   side buildings. Slot width/size itself is untouched by the
+   margin-right below — that's spacing between slots, not slot size. */
 .building-frame {
   position: relative;
   flex: 0 0 230px;
   height: 100%;
+  /* Negative margin pulls slots closer together (kept in sync with
+     OVERLAP in main.js, which uses the same number to shrink the
+     translateX step between positions to match). Each of the 7 building
+     canvases already carries its own transparent padding beyond the
+     guaranteed 46px margin from the 60% side-building scale (see
+     .building-frame:not(.is-active) below), so 70px was reached
+     empirically against the reference mockup, then checked against all
+     7 buildings as both left and right neighbor — no clipping on any of
+     them (verified via headless screenshot, 2026-08-24). */
+  margin-right: -70px;
   -webkit-tap-highlight-color: transparent;
   cursor: pointer;
 }
@@ -237,7 +250,14 @@ body {
 }
 
 /* ---------- Ground layer (hedge + plaza) + fountain ----------
-   Static — never move or scale with the carousel above them. */
+   Static — never move or scale with the carousel above them. Positioned
+   via bottom:0 so its top edge stays fixed at 514px (956 - 442)
+   regardless of the carousel's own top — z-index 2 keeps it painted
+   above `.carousel` (z-index 1) on purpose, so the ~20px the carousel
+   was sunk by above (top: 254px -> 274px) lands the bottom of each
+   building under this layer's top edge instead of stopping exactly at
+   the old seam — buildings now read as planted in the hedge line,
+   matching the reference mockup, rather than floating just above it. */
 .mobile-plaza {
   position: absolute;
   left: 0;
