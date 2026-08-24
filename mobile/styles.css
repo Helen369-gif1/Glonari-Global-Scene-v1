@@ -122,41 +122,40 @@ body {
   cursor: pointer;
 }
 
-.building-frame img {
+/* Two faces (frontal + angled) are stacked in the same slot and
+   crossfaded via opacity — one always fully transparent, so there is
+   no layout impact from having two <img> per frame. Both share the
+   same 690×780 canvas and bottom alignment as the frontal-only source,
+   so no separate scale/position is needed per face. */
+.building-face {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
   object-position: bottom center;
   display: block;
   transform-origin: bottom center;
-  /* Active state: just --bldg-scale (each building's real-world/export
-     scale correction) applied to whatever object-fit: contain already
-     produced — NOT multiplied by a second "active" factor on top of it
-     (that was the earlier double-shrink bug: every building, active or
-     not, was penalized by an extra 0.82x it never needed while active).
-     --bldg-scale values were retuned for this pass now that the ground
-     layer's corrected size (see above) also gave every building a
-     shorter, wider carousel frame to fit into — most buildings already
-     reach ~100% of that frame's height from object-fit: contain alone
-     now; --bldg-scale mostly just reflects small real relative-size
-     differences, except Persona (a genuinely low/wide rotunda, so it
-     stays width-bound even in the new frame) which needs >1 to reach a
-     comparable visual height to its neighbors. */
-  transform: scale(var(--bldg-scale, 1));
-  transition: transform 340ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 260ms ease, filter 260ms ease;
+  transition: transform 340ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 340ms ease, filter 260ms ease;
 }
 
-/* Side (inactive) buildings: a single extra discount factor multiplied
-   on top of the same --bldg-scale, so relative size differences between
-   buildings stay consistent whether a building is active or peeking. */
-.building-frame:not(.is-active) img {
-  transform: scale(calc(var(--bldg-scale, 1) * 0.6));
-  opacity: 0.7;
+/* Active (centered) building shows its frontal face; side buildings
+   show the ¾-angled face — crossfaded via opacity, not swapped abruptly. */
+.building-face--angled { opacity: 0; }
+.building-frame.is-active .building-face--frontal { opacity: 1; }
+.building-frame.is-active .building-face--angled { opacity: 0; }
+.building-frame:not(.is-active) .building-face--frontal { opacity: 0; }
+.building-frame:not(.is-active) .building-face--angled { opacity: 1; }
+
+/* Side (inactive) buildings: a single discount factor so they read as
+   smaller, peeking neighbors next to the active building. Applies to
+   whichever face is actually visible at that moment (see above). */
+.building-frame:not(.is-active) .building-face {
+  transform: scale(0.6);
   filter: saturate(0.85) brightness(0.92);
 }
 
-.building-frame.is-active img {
-  opacity: 1;
+.building-frame.is-active .building-face {
   filter: none;
 }
 
@@ -164,17 +163,6 @@ body {
   outline: 2px solid var(--gold-bright);
   outline-offset: -2px;
 }
-
-/* Per-building base scale multipliers — retuned for the corrected ground
-   layer / carousel band height (see above); only Persona changed from
-   the prior pass's values. */
-.building-banker              { --bldg-scale: 0.96; }
-.building-persona             { --bldg-scale: 1.13; }
-.building-global-connections  { --bldg-scale: 0.96; }
-.building-glonari-ancillary   { --bldg-scale: 0.96; }
-.building-glonari-news        { --bldg-scale: 0.98; }
-.building-pulse                { --bldg-scale: 0.98; }
-.building-global-dream        { --bldg-scale: 1.00; }
 
 /* ---------- Prev/next arrows ---------- */
 .carousel-arrow {
@@ -275,7 +263,7 @@ body {
 
 .mobile-fountain {
   position: absolute;
-  left: 52%;
+  left: 50%;
   bottom: 20%;
   width: 80%;
   z-index: 3;
