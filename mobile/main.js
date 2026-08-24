@@ -58,6 +58,10 @@
   }
 
   function goTo(nextPosition, animate) {
+    // Same-position requests (e.g. clicking the already-active dot) never
+    // change track.style.transform, so `transitionend` below would never
+    // fire to reset isAnimating — bail out before touching any state.
+    if (nextPosition === position) return;
     if (isAnimating) return;
     isAnimating = true;
     position = nextPosition;
@@ -138,10 +142,19 @@
       goTo(position + 1, true);
     } else if (dragDeltaX >= threshold) {
       goTo(position - 1, true);
-    } else {
+    } else if (dragDeltaX !== 0) {
+      // A real (sub-threshold) drag moved track.style.transform away from
+      // its resting value — animate back to it, relying on transitionend
+      // to reset isAnimating once that snap-back transition completes.
       isAnimating = true;
       render(position, true); // snap back to the current slide
     }
+    // dragDeltaX === 0: a plain tap/click with no movement at all — the
+    // transform was never touched, so render(position, true) here would
+    // set it to the exact value it already has. That produces no style
+    // change, so transitionend never fires and isAnimating would be
+    // stuck true forever, freezing all future navigation. Leave it alone
+    // and let the subsequent native `click` (handled elsewhere) proceed.
   }
 
   viewportEl.addEventListener('pointerdown', onPointerDown);
