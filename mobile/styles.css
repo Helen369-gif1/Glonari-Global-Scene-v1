@@ -87,7 +87,24 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  touch-action: pan-y;
+  /* Was `pan-y` (2026-08-23): the idiomatic value for a horizontal
+     carousel that sits inside a vertically-scrollable page, since it
+     lets the browser keep native vertical scroll while leaving
+     horizontal gestures to JS. That page-scroll case doesn't exist
+     here, though — .screen (see the layered-scene comment above) is a
+     fixed 440x956 box, so there is nothing to vertically pan inside or
+     around this element in the first place. `pan-y` still grants the
+     browser license to arbitrate the gesture as a vertical pan based on
+     the touch's initial angle (a real finger's first move is rarely
+     perfectly horizontal), and main.js's pointer handlers never called
+     preventDefault() to contest that — so a swipe with any vertical
+     component could lose the gesture to the browser (pointercancel,
+     nothing dragged) with no scroll actually happening either, since
+     there was nothing to scroll. `none` removes that ambiguity entirely
+     for this element: no native panning/zooming is ever attempted here,
+     so every touch gesture starting on the carousel reaches main.js's
+     pointermove as a full, uninterrupted sequence (2026-08-24). */
+  touch-action: none;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -136,6 +153,12 @@ body {
   margin-right: -30px;
   -webkit-tap-highlight-color: transparent;
   cursor: pointer;
+  /* Drives the .is-pressed touch-feedback transition below — kept on
+     the frame's own transform/filter (not .building-face's, which
+     already carries the frontal/angled crossfade + is-prev/is-next
+     mirroring), so the two systems stack independently instead of
+     sharing one `transition` value. */
+  transition: transform 140ms ease, filter 140ms ease;
 }
 
 /* Two faces (frontal + angled) are stacked in the same slot and
@@ -153,6 +176,21 @@ body {
   display: block;
   transform-origin: bottom center;
   transition: transform 340ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 340ms ease, filter 260ms ease;
+  /* Without this, a mouse-drag test (main.js's pointerdown/move/up drag
+     handlers, since setPointerCapture alone doesn't stop it) starting on
+     one of these <img> elements triggers the browser's own native
+     image-drag-and-drop instead: past a few pixels of movement, the
+     browser takes over the gesture as a drag-ghost operation and stops
+     delivering any further mousemove/pointermove to JS entirely until
+     the drag ends — silently breaking the carousel's mouse-drag path
+     confirmed via headless Chromium: with this unset, a scripted
+     mousedown+move+up sequence produced exactly one pointermove and no
+     carousel movement; with it set, the same sequence produced a
+     pointermove per step and paged the carousel correctly (2026-08-24).
+     Touch was unaffected either way — mobile browsers don't initiate
+     native image DnD from a touch gesture the same way. */
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 /* Active (centered) building shows its frontal face; side buildings
@@ -226,6 +264,26 @@ body {
 .building-frame:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: -2px;
+}
+
+/* Explicit touch/press feedback (2026-08-24), toggled by main.js's
+   onPointerDown/onPointerMove/onPointerUp — not the CSS-only `:active`
+   pseudo-class, which iOS Safari won't reliably apply without a
+   `touchstart` listener present on the element (a long-standing WebKit
+   quirk), so a JS-driven class is the only way to guarantee this shows
+   up the same way on every touch browser. Scoped to `.building-frame`
+   itself, not `.building-face` — that keeps it fully independent of the
+   frontal/angled crossfade and the is-prev/is-next mirroring above (an
+   ordinary nested-transform stack, not a shared property), so this can
+   change without touching any of that. Applies to whichever building
+   the pointer went down on, active or peeking, since both are valid tap
+   targets (open the modal / re-center). Short duration (140ms, set on
+   .building-frame's own `transition` above) is deliberately quicker
+   than the 340ms crossfade/carousel transitions elsewhere, matching a
+   typical mobile "press" feel. */
+.building-frame.is-pressed {
+  transform: scale(0.94);
+  filter: brightness(1.12);
 }
 
 /* ---------- Prev/next arrows ---------- */
