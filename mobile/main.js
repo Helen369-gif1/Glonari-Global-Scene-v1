@@ -117,6 +117,15 @@
   // gets replayed once there's a transition to attach it to.
   let pendingSwipes = [];
 
+  // Same problem, tap side (2026-08-25): a tap (not a swipe) landing
+  // entirely inside a previous transition's window used to be silently
+  // dropped too — the `!dragLive` branch in `onPointerUp` only ever
+  // queued swipes, so a fast repeat tap on a building while the carousel
+  // was still animating looked like the carousel had "hung". Holds at
+  // most one frame (unlike `pendingSwipes`, a queue) since only the most
+  // recent tap's target matters if several land before the queue drains.
+  let pendingTap = null;
+
   // Seamless loop: once the animated move to a clone slide finishes,
   // jump instantly (no transition) to the matching real slide at the
   // opposite end — visually identical, so the jump is imperceptible.
@@ -142,6 +151,20 @@
       void track.offsetWidth;
       const direction = pendingSwipes.shift();
       goTo(position + direction, true);
+      // Another transition is about to run — a queued tap must wait for
+      // it too (activateFrame() bails out whenever `isAnimating` is
+      // true, so calling it here would just silently drop the tap again).
+      return;
+    }
+
+    if (pendingTap) {
+      const frame = pendingTap;
+      pendingTap = null;
+      activateFrame(frame);
+      // See the onPointerUp comment on the same call: activation must not
+      // leave the tapped frame focused, or its gold focus-visible ring
+      // shows up after a plain tap.
+      frame.blur();
     }
   });
 
@@ -228,6 +251,16 @@
   // behavior) broke tapping on real touch devices. A small threshold on
   // both axes distinguishes a tap from a genuine drag instead.
   const TAP_MAX_DISTANCE = 10;
+
+  // Rubber-band damping (2026-08-25, later still) applied in onPointerMove
+  // to whatever raw distance sits past the one-full-loop render limit
+  // (`minTx`/`maxTx` below) — a plain multiplier on the overflow is enough
+  // to turn "track visually stops dead, no matter how much further the
+  // finger moves" into "track keeps responding, just less per pixel past
+  // the limit," without needing a log/sqrt curve for that. 0.32 was
+  // picked as noticeably damped (a finger dragged well past the limit
+  // still only inches the track forward) without reading as fully inert.
+  const RUBBER_BAND_FACTOR = 0.32;
 
   let dragging = false; // a pointer is currently down, in ANY mode below
   // True once this gesture has taken manual control of the track's own
@@ -322,18 +355,34 @@
       setPressed(downFrame, false);
       downFrame = null;
     }
-    // Clamped (2026-08-24, later still) so one continuous drag can never
-    // pull the track past either buffer clone — there are only 9 slides
-    // total (1 clone + 7 real + 1 clone), so dragging further than that
-    // would show empty sky past the last slide instead of a building.
-    // The clamp only limits what's ever rendered mid-drag; the commit
-    // decision below still reads the real, unclamped `dragDeltaX`, so a
-    // single gesture is still exactly one step either way regardless of
-    // how far past the clamp the finger actually travels.
+    // Limited (2026-08-24, later still; softened into rubber-band on
+    // 2026-08-25, later still — see below) so one continuous drag can
+    // never render past either buffer clone with a full 1:1 finger
+    // follow — there are only 9 slides total (1 clone + 7 real + 1
+    // clone), so dragging further than that has no next slide to reveal.
     const rawTx = dragBaseTx + dragDeltaX;
     const minTx = centerOffset - (REAL_COUNT + 1) * STEP; // clone-of-first fully centered
     const maxTx = centerOffset; // clone-of-last fully centered
-    track.style.transform = `translateX(${Math.min(maxTx, Math.max(minTx, rawTx))}px)`;
+    // Bug report (2026-08-25, later still): the hard `Math.min`/`Math.max`
+    // clamp this used to be made the track stop dead the instant the
+    // finger crossed `minTx`/`maxTx` — with no resistance, no spring, no
+    // visual cue at all that a limit had been hit, `pointermove` kept
+    // firing the whole time. That read as the app hanging, not as "you've
+    // reached the end of one loop." Replaced with rubber-band damping:
+    // past the limit, only `RUBBER_BAND_FACTOR` of the *overflow* is
+    // still applied, so the track keeps visibly (if increasingly slowly)
+    // responding to further finger movement instead of freezing outright.
+    // This only changes what's rendered mid-drag — the commit decision in
+    // onPointerUp still reads the real, undamped `dragDeltaX`, unchanged.
+    let tx;
+    if (rawTx > maxTx) {
+      tx = maxTx + (rawTx - maxTx) * RUBBER_BAND_FACTOR;
+    } else if (rawTx < minTx) {
+      tx = minTx - (minTx - rawTx) * RUBBER_BAND_FACTOR;
+    } else {
+      tx = rawTx;
+    }
+    track.style.transform = `translateX(${tx}px)`;
   }
 
   function onPointerUp(event) {
@@ -347,21 +396,29 @@
       // The whole gesture happened while a previous transition was still
       // in flight and never got picked up live (see onPointerMove) — the
       // track was never touched, so there's nothing to snap back
-      // visually. Queue a real swipe's direction (not a tap — that stays
-      // exactly as gated by activateFrame()'s own `isAnimating` check,
-      // unrelated to this fix) to replay once the in-flight transition's
-      // `transitionend` fires, so a fast repeat swipe still pages the
-      // carousel instead of being silently dropped. Pushed rather than
-      // overwriting a single slot: three swipes arriving before the
-      // first transition even finishes must still page by three once
-      // they've each drained (one transition at a time, chained through
-      // `transitionend` above) — a single pending slot would silently
-      // lose all but the last of them, which is the exact bug this fix
-      // is for.
+      // visually. Queue a real swipe's direction to replay once the
+      // in-flight transition's `transitionend` fires, so a fast repeat
+      // swipe still pages the carousel instead of being silently dropped.
+      // Pushed rather than overwriting a single slot: three swipes
+      // arriving before the first transition even finishes must still
+      // page by three once they've each drained (one transition at a
+      // time, chained through `transitionend` above) — a single pending
+      // slot would silently lose all but the last of them, which is the
+      // exact bug this fix is for. A tap in this same window used to be
+      // dropped outright (neither queued here nor reachable through
+      // activateFrame()'s own `isAnimating` gate, since it's never even
+      // called) — see `pendingTap` below for that fix.
       if (!isTap) {
         const threshold = STEP * 0.18;
         if (dragDeltaX <= -threshold) pendingSwipes.push(1);
         else if (dragDeltaX >= threshold) pendingSwipes.push(-1);
+      } else if (event && event.type === 'pointerup' && downFrame) {
+        // Same "only a genuine pointerup completes a tap" guard as the
+        // `dragLive` tap branch below — a cancelled/left gesture must not
+        // queue an activation for later. Replayed from `transitionend`
+        // once the in-flight transition (and any swipes queued behind it)
+        // have fully drained — see `pendingTap` above.
+        pendingTap = downFrame;
       }
       downFrame = null;
       return;
@@ -381,6 +438,19 @@
       // gesture didn't end normally on this element.
       if (event && event.type === 'pointerup' && downFrame) {
         activateFrame(downFrame);
+        // Explicit blur after a pointer-driven activation (2026-08-25) —
+        // not a CSS-only fix, because the bug isn't really about styling:
+        // `viewportEl.setPointerCapture()` (see the file-top comment)
+        // swallows the native `click` a plain tap would otherwise produce,
+        // so the browser never gets its usual click-driven signal that
+        // this focus came from a pointer, not a keyboard. On some mobile
+        // browsers that makes the `:focus-visible` heuristic guess wrong
+        // and show the keyboard-only gold ring after an ordinary tap.
+        // Blurring here (rather than inside `activateFrame()` itself,
+        // which is shared with the Enter/Space keydown handler below) only
+        // affects this pointer-driven call site — real keyboard activation
+        // never runs this line, so Tab navigation keeps its focus ring.
+        downFrame.blur();
       }
       downFrame = null;
       return;
@@ -388,10 +458,40 @@
 
     downFrame = null;
     const threshold = STEP * 0.18;
-    if (dragDeltaX <= -threshold) {
-      goTo(position + 1, true);
-    } else if (dragDeltaX >= threshold) {
-      goTo(position - 1, true);
+    const dist = Math.abs(dragDeltaX);
+    if (dist >= threshold) {
+      // Multi-step commit (2026-08-25, later still): one continuous drag
+      // used to page by at most 1 position no matter how far it travelled
+      // — a real finger that pulled 3-4 STEPs in one gesture still only
+      // advanced one slide, which read as the carousel ignoring most of
+      // the drag. `direction` keeps the pre-existing sign convention
+      // (negative dragDeltaX pages forward); `Math.floor` rather than
+      // `Math.round` means a drag short of completing its next whole STEP
+      // doesn't get rounded up past it, and `Math.max(1, ...)` preserves
+      // the exact pre-existing behavior for anything between `threshold`
+      // and one full STEP — that range already committed exactly 1 step
+      // before this change, and still does.
+      const direction = dragDeltaX < 0 ? 1 : -1;
+      const rawSteps = Math.max(1, Math.floor(dist / STEP));
+      // A single continuous drag still can't page further than one full
+      // loop from wherever it started — from the current `position`,
+      // slide 0 (clone-of-last) or REAL_COUNT+1 (clone-of-first) is as
+      // far as there is anything left to reveal, matching the render
+      // limit `onPointerMove`'s rubber-band above is damping past. This
+      // also gives the "release while stretched past the limit" case its
+      // required smooth return for free: capped at the boundary, the
+      // commit lands exactly on that boundary clone, and the existing
+      // transitionend wraparound below then resolves it to the matching
+      // real slide via its normal animated transition — no separate
+      // instant-snap branch needed.
+      const maxStepsInDirection = direction > 0 ? REAL_COUNT + 1 - position : position;
+      const steps = Math.min(rawSteps, maxStepsInDirection);
+      // First step commits immediately (starts its own transition); any
+      // remaining steps ride the same `pendingSwipes` queue an ordinary
+      // fast repeat swipe already uses, so `transitionend` chains through
+      // them one at a time exactly as it already does for that case.
+      goTo(position + direction, true);
+      for (let i = 1; i < steps; i++) pendingSwipes.push(direction);
     } else {
       // A real (sub-threshold) drag moved track.style.transform away from
       // its resting value — animate back to it, relying on transitionend

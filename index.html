@@ -17,8 +17,44 @@
   // Stage 14's history). .replace(), not .href, so the redirect doesn't
   // leave a back-button entry that would just bounce the user right
   // back here into another redirect.
-  if (window.matchMedia('(max-width: 767px)').matches) {
+  //
+  // Live re-check (2026-08-25, later still): the one-time check above
+  // only ever runs once, at load — it never catches a viewport that
+  // narrows to mobile width AFTER this page has already loaded (a manual
+  // browser-window resize, an orientation change, or a backgrounded tab
+  // resuming at a different size), so a desktop-loaded page left open
+  // through one of those never left. `MediaQueryList`'s own 'change'
+  // event exists exactly for this — it fires only when `matches` itself
+  // flips, not on every resize tick, so it's used here instead of a
+  // manual `resize` listener; the SAME MediaQueryList object is reused
+  // for both the one-time check and this listener, rather than
+  // constructing a second one for the same query.
+  var mobileQuery = window.matchMedia('(max-width: 767px)');
+
+  function goMobile() {
     window.location.replace('mobile/index.html');
+  }
+
+  if (mobileQuery.matches) {
+    goMobile();
+  } else {
+    var pendingMobileRedirect = null;
+    mobileQuery.addEventListener('change', function (event) {
+      if (pendingMobileRedirect) {
+        clearTimeout(pendingMobileRedirect);
+        pendingMobileRedirect = null;
+      }
+      if (!event.matches) return; // only react to crossing INTO mobile width
+      // Debounced (300ms): guards against a transient/flickering match —
+      // DevTools device-emulation toggling, or the brief instant of
+      // unstable `innerWidth` some mobile browsers report mid
+      // orientation-change — by requiring the narrow state to still hold
+      // once the delay elapses, rather than acting on the very first
+      // 'change' event.
+      pendingMobileRedirect = setTimeout(function () {
+        if (mobileQuery.matches) goMobile();
+      }, 300);
+    });
   }
 </script>
 <title>Glonari Global Scene</title>
@@ -32,53 +68,80 @@
   <div class="scene" data-name="Glonari-Global-Scene">
 
     <div class="layer sky" data-depth="0.2">
-      <img src="assets/sky.png" alt="" class="fill cover">
+      <picture>
+        <source type="image/webp" srcset="assets/sky.webp">
+        <img src="assets/sky.png" alt="" class="fill cover" width="2172" height="724">
+      </picture>
     </div>
 
     <div class="layer building building-global-connections" data-left="2" data-width="299" tabindex="0" role="button" aria-label="Global Connections — open section">
       <div class="building-lift">
-        <img src="assets/global-connections.png" alt="Global Connections building" class="fill cover">
+        <picture>
+          <source type="image/webp" srcset="assets/global-connections.webp">
+          <img src="assets/global-connections.png" alt="Global Connections building" class="fill cover" width="1122" height="1402">
+        </picture>
       </div>
     </div>
 
     <div class="layer building building-glonari-news" data-left="301" data-width="258" tabindex="0" role="button" aria-label="Glonari News — open section">
       <div class="building-lift">
-        <img src="assets/glonari-news.png" alt="Glonari News building" class="fill cover">
+        <picture>
+          <source type="image/webp" srcset="assets/glonari-news.webp">
+          <img src="assets/glonari-news.png" alt="Glonari News building" class="fill cover" width="1122" height="1402">
+        </picture>
       </div>
     </div>
 
     <div class="layer building building-pulse" data-left="535" data-width="295" tabindex="0" role="button" aria-label="Glonari Pulse — open section">
       <div class="building-lift">
-        <img src="assets/pulse.png" alt="Glonari Pulse building" class="fill cover">
+        <picture>
+          <source type="image/webp" srcset="assets/pulse.webp">
+          <img src="assets/pulse.png" alt="Glonari Pulse building" class="fill cover" width="1209" height="1300">
+        </picture>
       </div>
     </div>
 
     <div class="layer building building-persona" data-left="783" data-width="507" tabindex="0" role="button" aria-label="Signature Persona Pavilion — open section">
       <div class="building-lift">
-        <img src="assets/persona.png" alt="Signature Persona Pavilion building" class="fill cover">
+        <picture>
+          <source type="image/webp" srcset="assets/persona.webp">
+          <img src="assets/persona.png" alt="Signature Persona Pavilion building" class="fill cover" width="1672" height="941">
+        </picture>
       </div>
     </div>
 
     <div class="layer building building-banker" data-left="1241" data-width="349.875" tabindex="0" role="button" aria-label="Digital Banker — open section">
       <div class="building-lift">
-        <img src="assets/banker.png" alt="Digital Banker building" class="fill cover">
+        <picture>
+          <source type="image/webp" srcset="assets/banker.webp">
+          <img src="assets/banker.png" alt="Digital Banker building" class="fill cover" width="1440" height="1192">
+        </picture>
       </div>
     </div>
 
     <div class="layer building building-global-dream" data-left="1563" data-width="261" tabindex="0" role="button" aria-label="Global Dream — open section">
       <div class="building-lift">
-        <img src="assets/global-dream.png" alt="Global Dream building" class="fill cover">
+        <picture>
+          <source type="image/webp" srcset="assets/global-dream.webp">
+          <img src="assets/global-dream.png" alt="Global Dream building" class="fill cover" width="1122" height="1402">
+        </picture>
       </div>
     </div>
 
     <div class="layer building building-glonari-ancillary" data-left="1824" data-width="227" tabindex="0" role="button" aria-label="Glonari Ancillary — open section">
       <div class="building-lift">
-        <img src="assets/glonari-ancillary.png" alt="Glonari Ancillary building" class="crop-ancillary">
+        <picture>
+          <source type="image/webp" srcset="assets/glonari-ancillary.webp">
+          <img src="assets/glonari-ancillary.png" alt="Glonari Ancillary building" class="crop-ancillary" width="1448" height="1086">
+        </picture>
       </div>
     </div>
 
     <div class="layer plaza" data-depth="1.1">
-      <img src="assets/plaza.png" alt="Plaza with Glonari globe fountain" class="crop-plaza">
+      <picture>
+        <source type="image/webp" srcset="assets/plaza.webp">
+        <img src="assets/plaza.png" alt="Plaza with Glonari globe fountain" class="crop-plaza" width="1983" height="793">
+      </picture>
     </div>
 
   </div>

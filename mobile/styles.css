@@ -261,6 +261,59 @@ body {
   transform: scale(0.6) scaleX(-1);
 }
 
+/* Bug report (2026-08-25, later still): a building visibly "jumps"/
+   squashes horizontally right as it becomes active. Root cause has
+   nothing to do with asset alignment (persona's frontal/angled bitmaps
+   are pixel-identical) — it's `transform` interpolation across a sign
+   change. Whichever peeking side is this building's mirrored one (per
+   the two rules above) has `scaleX(-1)` on its angled face; going active
+   removes ALL transform (`.building-frame.is-active .building-face`
+   below sets no transform, so it falls back to the base `.building-face`
+   rule's implicit `none`). The browser's default matrix-decomposition
+   interpolation between `scale(0.6) scaleX(-1)` and `none` doesn't "flip
+   through" — it linearly interpolates the scaleX component itself
+   (-0.6 → 1), passing through 0 partway, i.e. the image visibly squashes
+   to a sliver and un-mirrors, confirmed by sampling the computed
+   `transform` matrix frame-by-frame during a real activation.
+   Two-sided fix, both scoped only to the exact combinations that
+   actually flip sign — the other 7 of the 14 building/side combinations
+   (each building's non-mirrored peeking side) are untouched and keep
+   their normal smooth 340ms transform transition. */
+
+/* Forward (arriving at active): safe to apply to every building
+   uniformly, mirrored side or not — by the time `transform` would
+   otherwise be mid-flip, `opacity` (still animating on its own normal
+   340ms `ease` curve) has already decayed to a fraction of a percent, so
+   snapping the now-irrelevant transform late, once the angled face is
+   effectively invisible, costs nothing visually for the safe (non-flip)
+   combinations either. `transition-delay: 300ms` keeps the OLD transform
+   value (whatever it was) for the first 300ms of the 340ms activation —
+   no interpolation, hence no pass through a squashed zero-scale state —
+   then snaps instantly to the new value while opacity is already
+   negligible. */
+.building-frame.is-active .building-face--angled {
+  transition: transform 0s linear 300ms, opacity 340ms ease, filter 260ms ease;
+}
+
+/* Reverse (leaving active for a peeking slot): opacity is rising from 0
+   here, the opposite of the forward case, so the safe window is at the
+   START, not the end — an instant (0s), undelayed transform snap means
+   the mirrored size/orientation is already correct from the very first
+   frame, while opacity is still ~0. Deliberately scoped to only the 7
+   building+side combinations that are actually this building's mirrored
+   side (matching the two `transform`-setting rules above exactly) — the
+   other 7 keep their existing smooth shrink-while-fading-in transform
+   transition, since those never flip sign and were never buggy. */
+.building-frame.building-persona.is-prev .building-face--angled,
+.building-frame.building-banker.is-prev .building-face--angled,
+.building-frame.building-global-dream.is-prev .building-face--angled,
+.building-frame.building-glonari-ancillary.is-prev .building-face--angled,
+.building-frame.building-global-connections.is-next .building-face--angled,
+.building-frame.building-glonari-news.is-next .building-face--angled,
+.building-frame.building-pulse.is-next .building-face--angled {
+  transition: transform 0s linear, opacity 340ms ease, filter 260ms ease;
+}
+
 .building-frame:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: -2px;
