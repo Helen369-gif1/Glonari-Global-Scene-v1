@@ -12,7 +12,8 @@ Glonari Global Scene is a single-screen, illustrated "city scene" web experience
 ## 2. Product goals
 
 - Preserve the Figma-derived visual composition exactly (composition, proportions, imagery, typography, hierarchy) while layering in interactivity.
-- Introduce a distinct Loading Screen system ahead of the main scene (design TBD).
+- Introduce a distinct Loading Screen system ahead of the main scene ~~(design TBD)~~.
+  > **SUPERSEDED (2026-08-25)** — design decided and implemented as a branded intro overlay. See §8 for the full resolved spec and DEVELOPMENT_PLAN.md Stage 4's IMPLEMENTED note for what shipped.
 - Give the main scene a slow, soft, elegant, mouse-reactive global movement (reference: Aircord.co.jp hero, first screen only) — all layers move together as one unit, not classic multi-speed parallax. **SUPERSEDED (2026-08-18):** see §10 — replaced by per-layer depth parallax, requested explicitly by the user.
 - Make individual buildings independently interactive (hover/click → future panels/modals) without those local effects fighting the global movement.
 - Do all of this in controlled, independently shippable stages — not one large rewrite.
@@ -73,13 +74,16 @@ The following must be preserved unless a future requirement explicitly overrides
 
 ## 6. Main user experience
 
-A visitor loads the page, sees a Loading Screen (design TBD) while assets/scene are prepared, then transitions into the main scene: a skyline illustration that subtly, smoothly shifts in response to mouse movement (soft global drift, not tracking), within which specific buildings can later be hovered/clicked to reveal more information via panels or modals. Exact panel/modal content and triggers are not yet defined.
+A visitor loads the page, sees a Loading Screen ~~(design TBD)~~ while assets/scene are prepared, then transitions into the main scene: a skyline illustration that subtly, smoothly shifts in response to mouse movement (soft global drift, not tracking), within which specific buildings can later be hovered/clicked to reveal more information via panels or modals. Exact panel/modal content and triggers are not yet defined.
+
+> **SUPERSEDED (2026-08-25)** — the Loading Screen is no longer undefined: a full-screen branded intro (deep navy background, centered thin gold circular mark, "WELCOME TO" / "GLONARI") shows on every normal load/reload of either desktop or mobile, holds until the Campus is ready (capped at a 3.5s hard ceiling), then fades away to reveal the already-loading Campus underneath. See §8 for the full spec.
 
 ## 7. Functional requirements
 
 Confirmed functional scope for the eventual product (not all in the current build):
 - FR-1: Display the main scene (exists today, static).
-- FR-2: Display a Loading Screen before the main scene is interactive (does not exist today).
+- FR-2: ~~Display a Loading Screen before the main scene is interactive (does not exist today).~~
+  > **SUPERSEDED (2026-08-25) — IMPLEMENTED.** FR-2 now exists on both desktop and mobile: a shared branded intro overlay (`intro.css`/`intro.js`) blocks/covers the main scene until it fades out. See §8 and DEVELOPMENT_PLAN.md Stage 4 for the full spec/decision record.
 - FR-3: Global mouse-reactive movement of the entire scene as one unit (does not exist today).
 - FR-4: Per-building hover state (scale/glow/highlight) (does not exist today).
 - FR-5: Per-building click interaction opening a panel/modal (does not exist today; content undefined).
@@ -104,6 +108,16 @@ OPEN QUESTIONS (visual design and exact behavior not yet defined — do not inve
 - Error/fallback behavior if one or more assets fail to load (retry? skip? show error state?).
 - Whether the loading screen reappears on revisit/reload or only on first visit (caching strategy).
 - Accessibility requirements specific to the loading screen (e.g., `aria-live` progress announcements, focus handling).
+
+> **SUPERSEDED (2026-08-25) — ALL OPEN QUESTIONS ABOVE RESOLVED.** Decided and implemented in the same pass as a shared branded intro overlay (`intro.css`/`intro.js`, linked from both `index.html` and `mobile/index.html` — see DEVELOPMENT_PLAN.md Stage 4's IMPLEMENTED note for the full file-level writeup). Resolution per bullet:
+> - **Visual design:** full-screen overlay; background is the scene's existing deep navy (`#0b1e3a`, already used by `styles.css`'s `html,body`/`.stage-viewport`); a thin warm-gold (`--gold-bright`, the same accent as the custom cursor/building hover glow/section modal) circular mark centered in the viewport, with "WELCOME TO" above the more prominent "GLONARI" beneath/inside it. Minimal, architectural, no spinner/progress bar/buttons.
+> - **Progress strategy:** decorative/indeterminate — no percentage or progress bar of any kind.
+> - **Minimum display duration:** ~1.5s, even if the readiness signal below fires sooner.
+> - **Exit transition:** a brief enlarge of the gold mark ("the Glonari world gently opening"), then a smooth opacity fade of the whole overlay to transparent, then full removal from the DOM (not left as an invisible blocker). Reduced-motion gets a plain fade with no enlarge/rotate.
+> - **"Main scene ready" signal:** the page's own `load` event (or `document.readyState === 'complete'` if already true) — chosen because neither `main.js` exposes a custom readiness event, and this doesn't require inventing one; no per-asset `Promise.all`/`decode()` plumbing was added. Bounded by a hard ceiling of 3.5s so a slow/never-firing signal can't hold the intro open indefinitely.
+> - **Failure/fallback behavior:** the 3.5s hard ceiling above doubles as the fallback — if `load` never fires (or fires late), the intro exits anyway and the Campus (already loading underneath the whole time) is simply revealed as-is; no retry or error state.
+> - **Revisit/reload behavior:** shows on every normal load and every manual reload — explicitly not a once-per-session notification. The only suppression case is the destination page of an automatic desktop↔mobile device-gate redirect (Stage 14's `goMobile()`/`goDesktop()`, and only when called from their live `'change'`-listener, never the initial synchronous check): a one-shot `sessionStorage` marker is set immediately before that specific call and consumed (read + immediately cleared) on the destination page, so that one automatic navigation doesn't show the intro twice while every other path still does. See §19/DEVELOPMENT_PLAN.md Stage 14 for the device-gate this interacts with.
+> - **Accessibility:** `aria-hidden="true"` on the overlay (transient/decorative, so screen readers proceed straight to the Campus); no `aria-live` announcements; no interactive controls; never steals or traps focus.
 
 ## 9. Main Scene requirements
 
@@ -332,11 +346,13 @@ Confirmed: any global movement, hover animation, loading transition, and panel a
 - Global movement and local hover/click must be architecturally decoupled.
 - Reduced-motion and mobile/touch must both be addressed, not skipped.
 - Work proceeds one development stage at a time, with user review between stages.
+- Loading Screen visual design, timing, readiness signal, and revisit behavior are all decided and implemented as a shared branded intro overlay (`intro.css`/`intro.js`) on both desktop and mobile. See §8 for the full resolved spec and DEVELOPMENT_PLAN.md Stage 4 for the shipped file list.
 
 ## 24. Open questions
 
 Requires your decision before the relevant stage can be implemented:
-1. Loading Screen: full visual design, progress strategy, minimum duration, exit transition, failure/error behavior, revisit behavior.
+1. ~~Loading Screen: full visual design, progress strategy, minimum duration, exit transition, failure/error behavior, revisit behavior.~~
+   > **SUPERSEDED (2026-08-25)** — resolved: see §8's full resolution and DEVELOPMENT_PLAN.md Stage 4's IMPLEMENTED note for what shipped.
 2. Which specific buildings are interactive (subset of the 7), and whether the plaza is ever interactive.
    > **SUPERSEDED (2026-08-18)** — resolved: all 7 buildings. Plaza-interactivity remains open.
 3. Exact hover visual spec (scale factor, glow color/intensity/blur, timing).
@@ -364,22 +380,26 @@ Requires your decision before the relevant stage can be implemented:
 (Visual/behavioral assumptions, not confirmed)
 - The "curved/arc-like" movement quality will likely require either a non-linear cursor-to-offset mapping or a combined translate+slight-rotate/skew treatment — the specific technique is not decided and depends on Stage 6's reference analysis.
 - Loading Screen and main scene likely share the same visual "world" (colors/typography) even though its own design is undefined — this is a soft assumption only, not a spec.
+  > **SUPERSEDED (2026-08-25)** — confirmed true, not just assumed: the implemented intro overlay reuses the scene's existing navy (`#0b1e3a`) and the same `--gold-bright` gold already used by the cursor/hover glow/section modal, rather than introducing a new palette. See §8.
 
 ## 27. Risks / unknowns
 
 - **Asset weight:** 9 PNGs totaling ~18.5MB is heavy for a page that will also need a loading screen and smooth animation; this may force a performance/optimization stage (Stage 15) to matter more than usual.
   > **SUPERSEDED (2026-08-25)** — format/compression risk addressed: all scene PNGs (desktop + mobile) now have a WebP sibling served via `<picture>` with the PNG as fallback, ~87% smaller overall (~47.5MB → ~5.97MB), no visible quality loss. The "also needs a loading screen and smooth animation" half of this risk (Stage 4, still blocked; Stage 15's animation-loop profiling, still undone) is unaffected by this change. See DEVELOPMENT_PLAN.md Stage 15 and chat/prompt from 2026-08-25.
+  > **SUPERSEDED (2026-08-25, later same day)** — "Stage 4, still blocked" above is now out of date: the loading screen (as a branded intro overlay) is decided and implemented, unblocked by this same asset-weight fix landing first. See §8 and DEVELOPMENT_PLAN.md Stage 4's IMPLEMENTED note.
 - **Edge exposure during global movement:** because `.scene` is sized exactly to the composition with `overflow:hidden`, any naive translate of the whole scene will reveal empty background — needs a masking/oversizing architecture decision before Stage 7 can be implemented safely.
 - **No version control:** without git, changes across stages can't be diffed/rolled back safely; recommend initializing git before Stage 2 (requires your confirmation — not done as part of this planning task).
 - **`pointer-events:none` everywhere:** must be selectively reversed per interactive element without accidentally making decorative layers (sky/plaza) intercept clicks meant for buildings behind/around them, given the plaza sits visually on top of the buildings in DOM order.
 - **Bespoke crop techniques** on `glonari-ancillary` and `plaza`: any future wrapper/transform architecture must not break these two custom offset/oversize crops, since they are not simple `object-fit:cover`.
 - **Undefined interaction surface:** panels/modals, the interactive-building list, and the Loading Screen design are all currently undefined, which blocks detailed implementation planning for Stages 4, 9–11 until you provide those decisions.
+  > **SUPERSEDED (2026-08-25)** — the Loading Screen portion of this risk is resolved: design decided and implemented (§8, DEVELOPMENT_PLAN.md Stage 4). Panels/modal content and the interactive-building subset (Stages 9–11) remain open, per §12/§15/§24.
 
 ## 28. Out-of-scope items for the current stage
 
 - Any code implementation (explicitly excluded from this planning task).
 - Any redesign of the existing Figma-derived composition.
-- Finalizing Loading Screen visual design (design not yet provided).
+- ~~Finalizing Loading Screen visual design (design not yet provided).~~
+  > **SUPERSEDED (2026-08-25)** — no longer out of scope: finalized and implemented. See §8 and DEVELOPMENT_PLAN.md Stage 4.
 - Finalizing which buildings are interactive, or panel/modal content.
 - Image asset optimization/replacement.
   > **SUPERSEDED (2026-08-25)** — image optimization (format only, not replacement: originals kept as fallback) is now in scope and executed, see DEVELOPMENT_PLAN.md Stage 15 and chat/prompt from 2026-08-25.

@@ -55,17 +55,53 @@
         }
         if (!event.matches) return;
         pendingDesktopRedirect = setTimeout(function () {
-          if (desktopQuery.matches) goDesktop();
+          if (desktopQuery.matches) {
+            // One-shot marker consumed by desktop index.html's own inline
+            // <head> script — this call site is the LIVE resize/orientation
+            // redirect, not the initial synchronous check above, so the
+            // destination page must not replay the branded intro (see
+            // intro.js). Set immediately before the existing goDesktop()
+            // call; goDesktop() itself and the redirect criteria are
+            // unchanged.
+            sessionStorage.setItem('glonariSkipIntro', '1');
+            goDesktop();
+          }
         }, 300);
       });
+    }
+  </script>
+  <script>
+    // Branded intro one-shot marker (see intro.js/intro.css): consumed
+    // here, once, so only the automatic live-redirect above (the only
+    // call site that sets it) suppresses the intro on its destination
+    // page. A normal load, a manual reload, or a redirect from the
+    // initial synchronous check further up never has this marker set, so
+    // they always show it.
+    if (sessionStorage.getItem('glonariSkipIntro')) {
+      sessionStorage.removeItem('glonariSkipIntro');
+    } else {
+      document.documentElement.classList.add('intro-active');
     }
   </script>
   <title>Glonari — Global</title>
   <link rel="stylesheet" href="../design-tokens.css" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="../section-modal.css" />
+  <link rel="stylesheet" href="../intro.css" />
 </head>
 <body>
+  <!-- Branded intro overlay: shared markup/behavior with desktop
+       index.html — see intro.css/intro.js. Sits above the Campus (and its
+       own #modal-overlay) while active; fully removed from the DOM on
+       exit. -->
+  <div id="intro-overlay" aria-hidden="true">
+    <div class="intro-circle" id="intro-circle"></div>
+    <div class="intro-text" id="intro-text">
+      <p class="intro-welcome">WELCOME TO</p>
+      <p class="intro-brand">GLONARI</p>
+    </div>
+  </div>
+
   <!-- Mobile scene, carousel rebuild (2026-08-23, later same day) — full
        rewrite of the earlier layered-but-static build (plain
        horizontally-scrollable strip, no active/center concept). Per the
@@ -255,6 +291,7 @@
     </div>
   </div>
 
+  <script src="../intro.js" defer></script>
   <script src="../section-modal.js" defer></script>
   <script src="main.js" defer></script>
 </body>
