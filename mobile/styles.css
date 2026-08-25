@@ -358,6 +358,7 @@ body {
   justify-content: center;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .carousel-arrow:focus-visible {
@@ -416,6 +417,7 @@ body {
   cursor: pointer;
   transition: width 200ms ease, border-radius 200ms ease, background 200ms ease;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .carousel-dot.is-active {
