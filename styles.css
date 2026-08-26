@@ -117,6 +117,24 @@ html, body {
   .building-lift {
     transition: none;
   }
+
+  /* !important: this block sits before .water-surface's/.ripple-rings's
+     own rules (further down, in the plaza section) in source order, so
+     with equal specificity the later unconditional `animation:
+     water-shimmer …` / `animation: ring-expand …` would otherwise always
+     win regardless of this media query. */
+  .water-surface {
+    animation: none !important;
+  }
+
+  .ring-source::before,
+  .ring-source::after {
+    animation: none !important;
+  }
+
+  .jet {
+    animation: none !important;
+  }
 }
 
 .fill {
@@ -232,6 +250,185 @@ html, body {
   height: 102.65%;
   max-width: none;
   pointer-events: none;
+}
+
+/* Fountain water ripple. Stretched to all of .layer.plaza (itself the full
+   2050x800 scene frame) so it lines up 1:1 with water-mask.svg's own
+   2051x799 viewBox — no separate offset/scale math needed. Nested inside
+   .layer.plaza rather than given its own .layer/data-depth, so it rides
+   the plaza's existing per-layer transform in main.js automatically. */
+.water-surface {
+  position: absolute;
+  inset: 0;
+  /* backdrop-filter: url(#water-wave) was the first approach here, since it
+     could in principle ripple the real plaza pixels behind this element —
+     but Chromium silently no-ops SVG filter references on backdrop-filter
+     (confirmed by screenshot-testing: identical render with/without it),
+     even though it accepts and reports the value in computed style. filter
+     (as opposed to backdrop-filter) distorts this element's OWN painted
+     content instead of sampling what's behind it, and is reliably
+     supported for local SVG filter references across Chrome/Firefox/
+     Safari, so the ripple is applied to the shimmer gradient below instead
+     of the backdrop. */
+  filter: url(#water-wave);
+  /* Thin repeating diagonal streaks, not one soft gradient: the turbulence
+     filter's displacement is only a handful of px, so it only reads as
+     "rippled" against features around that same size — a single smooth
+     gradient spanning the whole (much larger than the visible pool)
+     element barely shifts at all under a few px of displacement. Narrow
+     streaks wobble and break up visibly at the same displacement scale. */
+  background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.4) 0px, rgba(255, 255, 255, 0.4) 2px, rgba(255, 255, 255, 0) 2px, rgba(255, 255, 255, 0) 16px);
+  animation: water-shimmer 6s linear infinite;
+  mask-image: url('assets/water-mask.svg');
+  -webkit-mask-image: url('assets/water-mask.svg');
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-position: center;
+  pointer-events: none;
+}
+
+@keyframes water-shimmer {
+  /* 128px = 8 full 16px stripe periods, so the loop point is seamless. */
+  0% { background-position: 0 0; }
+  100% { background-position: 0 -128px; }
+}
+
+/* Expanding rings from the fountain's real jet points, rippled through the
+   same #water-wave filter and clipped to the same water-mask.svg as
+   .water-surface above, so they read as part of the same pool. Nested
+   inside .layer.plaza alongside .water-surface — no separate layer/
+   data-depth, rides the plaza's existing parallax transform automatically. */
+.ripple-rings {
+  position: absolute;
+  inset: 0;
+  filter: url(#water-wave);
+  mask-image: url('assets/water-mask.svg');
+  -webkit-mask-image: url('assets/water-mask.svg');
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-position: center;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.ring-source {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+}
+
+.ring-source::before,
+.ring-source::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 0.5px solid rgba(255, 255, 255, 0.85);
+  transform: translate(-50%, -50%) scaleY(0.258) scale(0);
+  animation: ring-expand 2.6s cubic-bezier(0.15, 0.55, 0.4, 1) infinite;
+  box-shadow: 0 0 2px rgba(180, 220, 255, 0.35);
+}
+
+.ring-source::after {
+  animation-delay: 1.3s;
+}
+
+/* Small water jet spurting up from the same point the rings expand from —
+   sized in % of .ripple-rings (the full 2050x800 frame), not px, so it
+   scales with the rest of the scene exactly like .ring-source's own
+   left/top do; a fixed px height would only be correctly sized at one
+   viewport. `bottom` (not `top`) anchors the box's bottom edge to the jet
+   point so growing it via scaleY (transform-origin: bottom center) always
+   extends upward from that fixed point, on the same 2.6s cycle as
+   ring-expand so each spurt visually causes the ring that follows it.
+   Height (6.2% of the 800-tall frame) is deliberately a little taller
+   than plaza.png's own painted jets (measured ~4.7% i.e. ~37.8px of the
+   800-tall frame, via a pixel brightness scan of a rendered screenshot,
+   sampling upward from a jet point until the cool-white water color gives
+   way to the warm cream marble behind it) — .ripple-rings' inherited
+   mix-blend-mode:screen (see above) can't visibly brighten pixels that
+   are already near-white, which is exactly what the overlapping lower
+   portion of this jet sits on, so only the extra height peeking past the
+   real painted jet's tip — over the darker marble/greenery — actually
+   reads as a visible, moving highlight. */
+.jet {
+  position: absolute;
+
+  width: 0.30%;
+  height: 8.0%;
+
+  background: linear-gradient(
+    to top,
+    rgba(70, 170, 255, 0.95) 0%,
+    rgba(130, 215, 255, 0.9) 45%,
+    rgba(205, 240, 255, 0.65) 75%,
+    rgba(255, 255, 255, 0) 100%
+  );
+
+  box-shadow:
+    0 0 3px rgba(80, 180, 255, 0.9),
+    0 0 7px rgba(80, 180, 255, 0.5);
+
+  filter: blur(0.2px);
+
+  transform-origin: bottom center;
+  transform: translateX(-50%) scaleY(0);
+
+  opacity: 0;
+
+  animation: jet-spurt 2.6s cubic-bezier(0.3, 0, 0.2, 1) infinite;
+
+  pointer-events: none;
+}
+
+@keyframes jet-spurt {
+  0% {
+    transform: translateX(-50%) scaleY(0);
+    opacity: 0;
+  }
+
+  8% {
+    opacity: 0.8;
+  }
+
+  30% {
+    transform: translateX(-46%) scaleY(1);
+    opacity: 1;
+  }
+
+  55% {
+    transform: translateX(-54%) scaleY(0.65);
+    opacity: 0.6;
+  }
+
+  100% {
+    transform: translateX(-50%) scaleY(0);
+    opacity: 0;
+  }
+ }
+@keyframes ring-expand {
+  0% {
+    transform: translate(-50%, -50%) scaleY(0.258) scale(0);
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 0.95;
+  }
+
+  100% {
+    transform: translate(-50%, -50%) scaleY(0.258) scale(12);
+    opacity: 0;
+  }
 }
 
 /* ---------- Custom cursor (fine-pointer desktop only) ----------

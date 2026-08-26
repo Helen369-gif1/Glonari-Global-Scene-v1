@@ -86,6 +86,19 @@
 <link rel="stylesheet" href="intro.css">
 </head>
 <body>
+  <!-- Water-ripple filter for the plaza fountain's .water-surface (desktop
+       only — see styles.css). Zero-size and absolutely positioned so it
+       never occupies layout space; referenced via filter: url(#water-wave)
+       (not backdrop-filter — see the comment on .water-surface in
+       styles.css for why). baseFrequency/scale are tuned for a subtle
+       ripple, not a heavy distortion. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="water-wave">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.045" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="10"/>
+    </filter>
+  </svg>
+
   <!-- Branded intro overlay: shared markup/behavior with mobile/index.html
        — see intro.css/intro.js. Sits above the Campus (and its own
        #modal-overlay) while active; fully removed from the DOM on exit. -->
@@ -176,6 +189,34 @@
         <source type="image/webp" srcset="assets/plaza.webp">
         <img src="assets/plaza.png" alt="Plaza with Glonari globe fountain" class="crop-plaza" width="1983" height="793">
       </picture>
+      <!-- Water ripple for the fountain. A child of .layer.plaza (not its
+           own .layer/data-depth) so it inherits the plaza's existing
+           per-layer transform in applyLayerTransforms() and stays in sync
+           with the fountain automatically — see main.js. -->
+      <div class="water-surface" aria-hidden="true"></div>
+      <!-- Expanding rings from the fountain's real jet points — see the
+           .ripple-rings comment in styles.css. Coordinates are the jet
+           positions converted to % of the 2050x800 scene frame. -->
+      <div class="ripple-rings" aria-hidden="true">
+        <div class="ring-source" style="left:42.61%; top:78.85%;"></div>
+        <div class="ring-source" style="left:39.93%; top:84.48%;"></div>
+        <div class="ring-source" style="left:42.61%; top:88.24%;"></div>
+        <div class="ring-source" style="left:57.29%; top:78.85%;"></div>
+        <div class="ring-source" style="left:59.97%; top:84.48%;"></div>
+        <div class="ring-source" style="left:57.29%; top:88.24%;"></div>
+        <!-- Jets are siblings of .ring-source, not nested in its 4x4px box:
+             sizing them in % against that box would have nothing meaningful
+             to resolve against, so each jet is positioned directly against
+             .ripple-rings (the full-frame container) instead, at the same
+             point via left/bottom — see the .jet comment in styles.css for
+             why bottom-anchored %, not the ring's top-anchored %. -->
+        <span class="jet" style="left:42.61%; bottom:21.15%;"></span>
+        <span class="jet" style="left:39.93%; bottom:15.52%;"></span>
+        <span class="jet" style="left:42.61%; bottom:11.76%;"></span>
+        <span class="jet" style="left:57.29%; bottom:21.15%;"></span>
+        <span class="jet" style="left:59.97%; bottom:15.52%;"></span>
+        <span class="jet" style="left:57.29%; bottom:11.76%;"></span>
+      </div>
     </div>
 
   </div>
