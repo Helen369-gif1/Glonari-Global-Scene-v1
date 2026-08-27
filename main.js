@@ -549,4 +549,24 @@
       ringLoop();
     }
   }
+
+  // ---------- Fountain water video (reduced-motion) ----------
+  // PRODUCT_REQUIREMENTS.md §21: any global movement must respect
+  // prefers-reduced-motion. autoplay/loop can't be gated in CSS for
+  // <video>, so it's paused here on a matching frame (leaving the pool
+  // showing whatever frame it stopped on, rather than removed entirely) and
+  // resumed if the OS-level setting changes live — same reduceMotionQuery
+  // instance declared above, mirroring index.html's own live-query pattern.
+  const waterVideo = document.querySelector('.water-video');
+  if (waterVideo) {
+    const syncWaterMotion = () => {
+      if (reduceMotionQuery.matches) {
+        waterVideo.pause();
+      } else {
+        waterVideo.play().catch(() => {});
+      }
+    };
+    syncWaterMotion();
+    reduceMotionQuery.addEventListener('change', syncWaterMotion);
+  }
 })();

@@ -234,6 +234,57 @@ html, body {
   pointer-events: none;
 }
 
+/* Fountain water video — mask wrapper. Stretched to all of .layer.plaza
+   (itself the full 2050x799 scene frame — see .plaza above) so it lines up
+   1:1 with water-mask.svg's own 2051x799 viewBox, the same alignment basis
+   used by the earlier CSS-shimmer fountain attempt this replaces.
+   mask-size:100% 100% depends on that match: it's what keeps the mask's
+   pool-ring shape sitting exactly on the real pool instead of being
+   stretched/offset. */
+.water-video-mask {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: url('assets/water-mask.svg');
+  -webkit-mask-image: url('assets/water-mask.svg');
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-position: center;
+  pointer-events: none;
+}
+
+/* The video itself. Deliberately NOT object-fit:cover against the full
+   2050x799 frame above: the source footage is its own small, already-lit
+   fountain render (an oval pool + spray, matching the video's own
+   measured content bounding box of x:[0, 99.8%], y:[24.4%, 76.4%] of its
+   1920x1080 frame, everything outside that box being flat black, no
+   alpha channel) — covering the full wide/shallow frame ratio (2.57:1)
+   would crop to a thin vertical sliver centered on the video's own middle
+   (its pedestal band), landing on a compression-artifact strip there
+   instead of open water. Sized/positioned instead so the video's own oval
+   graphic (not the full 1920x1080 frame) lands directly on
+   water-mask.svg's pool-ring bounding box (in the same 2051x799 space:
+   x 716-1335, y 592-752) — left/width place the oval's left/right extent
+   (0%/99.8% of the video's own width) at that box's left/right edges; top
+   centers the oval's vertical midpoint (the video's own content spans
+   24.4%-76.4% of its height) on the ring's vertical midpoint. Only
+   left/top/width are set — height is intentionally omitted so the
+   video keeps its native 16:9 ratio instead of being stretched; the
+   resulting overflow above/below the ring is exactly what
+   .water-video-mask's mask then trims away along the ring's real curve,
+   which reads better than a hard rectangular crop would. */
+.water-video {
+  position: absolute;
+  left: 34.93%;   /* 716 / 2050 */
+  top: 62.08%;    /* ~496 / 799 — see comment above for the derivation */
+  width: 30.24%;  /* 620 / 2050 */
+  pointer-events: none;
+}
+
 /* ---------- Custom cursor (fine-pointer desktop only) ----------
    Hidden by default (covers touch/coarse-pointer and no-hover devices);
    shown only under the media query below. Movement is driven entirely

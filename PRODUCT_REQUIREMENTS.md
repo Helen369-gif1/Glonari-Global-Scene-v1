@@ -347,6 +347,7 @@ Confirmed: any global movement, hover animation, loading transition, and panel a
 - Reduced-motion and mobile/touch must both be addressed, not skipped.
 - Work proceeds one development stage at a time, with user review between stages.
 - Loading Screen visual design, timing, readiness signal, and revisit behavior are all decided and implemented as a shared branded intro overlay (`intro.css`/`intro.js`) on both desktop and mobile. See §8 for the full resolved spec and DEVELOPMENT_PLAN.md Stage 4 for the shipped file list.
+- Desktop fountain pool has a looping water video (`assets/вода.mp4`, its own already-lit CGI oval-pool render with jets/ripples) in place of the static painted water in `plaza.png`, masked to exactly the pool ring by the existing `assets/water-mask.svg` (unmodified — the same mask file created for, and left behind by, the earlier reverted CSS-shimmer fountain attempt in commit `bab66d7`/`c2adb62`). Decorative only, not a new interactive element — the GLONARI globe/pedestal and plaza click/hover behavior are unchanged, and plaza-interactivity (item 2 below) remains a separate, still-open question. Autoplay/muted/loop, paused under `prefers-reduced-motion` (per §21) rather than removed. Confirmed and implemented 2026-08-27 — see DEVELOPMENT_PLAN.md Stage 12 for the shipped implementation note.
 
 ## 24. Open questions
 
